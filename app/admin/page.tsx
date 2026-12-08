@@ -15,6 +15,7 @@ import EditPlayerModal from '@/components/admin/EditPlayerModal';
 import ChallengeManagementModal from '@/components/admin/ChallengeManagementModal';
 import LadderEditor from '@/components/admin/LadderEditor';
 import MasterMatchesAdmin from '@/components/admin/MasterMatchesAdmin';
+import MasterDatesEditor from '@/components/admin/MasterDatesEditor';
 import MasterGeneratePanel from '@/components/admin/MasterGeneratePanel';
 import { masterDraw } from '@/lib/master';
 
@@ -783,6 +784,19 @@ export default function AdminPage() {
                           <p>Grupos: <strong className="text-[#F0F7E8]">{season.groups.length}</strong></p>
                           <p>Partidos: <strong className="text-[#F0F7E8]">{season.groups.flatMap(g => g.matches).length + (season.matches?.length ?? 0)}</strong></p>
                         </div>
+                        <details>
+                          <summary className="cursor-pointer text-sm font-semibold text-ctg-green hover:text-ctg-lime select-none">
+                            Fechas del cuadro
+                          </summary>
+                          <div className="mt-3">
+                            <MasterDatesEditor
+                              key={`${season.id}-${season.round_robin_start}-${season.round_robin_end}-${season.final_date}`}
+                              season={season}
+                              onChanged={fetchData}
+                              notify={{ success, error }}
+                            />
+                          </div>
+                        </details>
                         <details className="group">
                           <summary className="cursor-pointer text-sm font-semibold text-ctg-green hover:text-ctg-lime select-none">
                             Partidos y resultados

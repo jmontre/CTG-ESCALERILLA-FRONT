@@ -1,6 +1,6 @@
 'use client';
 import { useMemo, useState } from 'react';
-import { MasterMatch, MasterSeason, Player } from '@/types';
+import { MasterGroup, MasterMatch, MasterSeason, Player } from '@/types';
 import { isInLadder } from '@/lib/ladder';
 import { api } from '@/lib/api';
 
@@ -40,18 +40,20 @@ export default function MasterMatchesAdmin({
 }) {
   const [resultFor, setResultFor] = useState<MasterMatch | null>(null);
   const [replaceFor, setReplaceFor] = useState<MasterMatch | null>(null);
+  const [groupReplaceFor, setGroupReplaceFor] = useState<MasterGroup | null>(null);
 
   const sections = useMemo(() => {
     const outside = season.matches ?? [];
     const byRound = (r: MasterMatch['round']) => outside.filter((m) => m.round === r);
     return [
-      { title: 'Playoff', matches: byRound('playoff') },
+      { title: 'Playoff', matches: byRound('playoff'), group: null as MasterGroup | null },
       ...season.groups.map((g) => ({
         title: g.name,
         matches: g.matches.filter((m) => m.round === 'group'),
+        group: g as MasterGroup | null,
       })),
-      { title: 'Semifinales', matches: byRound('semifinal') },
-      { title: 'Final', matches: byRound('final') },
+      { title: 'Semifinales', matches: byRound('semifinal'), group: null },
+      { title: 'Final', matches: byRound('final'), group: null },
     ].filter((s) => s.matches.length > 0);
   }, [season]);
 
@@ -67,6 +69,21 @@ export default function MasterMatchesAdmin({
     return ids;
   }, [allSeasons]);
 
+  // Para el round robin puede entrar quien quedó fuera en el playoff: solo se
+  // descarta a quien está en un grupo o tiene un partido por jugar.
+  const playingIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const s of allSeasons) {
+      for (const g of s.groups) g.players.forEach((gp) => ids.add(gp.player_id));
+      for (const m of [...(s.matches ?? []), ...s.groups.flatMap((g) => g.matches)]) {
+        if (m.status === 'completed') continue;
+        ids.add(m.player1_id);
+        ids.add(m.player2_id);
+      }
+    }
+    return ids;
+  }, [allSeasons]);
+
   if (sections.length === 0) {
     return <p className="text-sm text-[#F0F7E8]/40">Este cuadro todavía no tiene partidos.</p>;
   }
@@ -75,9 +92,18 @@ export default function MasterMatchesAdmin({
     <div className="space-y-4">
       {sections.map((section) => (
         <div key={section.title}>
-          <p className="text-xs font-semibold text-[#F0F7E8]/40 uppercase tracking-wider mb-2">
-            {section.title}
-          </p>
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-xs font-semibold text-[#F0F7E8]/40 uppercase tracking-wider">{section.title}</p>
+            {section.group && season.status === 'active' && (
+              <button
+                type="button"
+                onClick={() => setGroupReplaceFor(section.group)}
+                className="text-xs text-amber-300 border border-amber-500/30 rounded-lg px-2 py-1 hover:bg-amber-900/20 transition"
+              >
+                Reemplazar jugador
+              </button>
+            )}
+          </div>
           <div className="space-y-2">
             {section.matches.map((m) => (
               <MatchRow
@@ -115,6 +141,22 @@ export default function MasterMatchesAdmin({
             await api.replaceMasterPlayer(replaceFor.id, oldId, newId);
             setReplaceFor(null);
             notify.success(`✅ ${newName} entra al playoff.`);
+            await onChanged();
+          }}
+        />
+      )}
+
+      {groupReplaceFor && (
+        <GroupReplaceModal
+          group={groupReplaceFor}
+          candidates={players
+            .filter((p) => isInLadder(p.position) && !playingIds.has(p.id))
+            .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))}
+          onClose={() => setGroupReplaceFor(null)}
+          onSubmit={async (oldId, newId) => {
+            const res = await api.replaceMasterGroupPlayer(groupReplaceFor.id, oldId, newId);
+            setGroupReplaceFor(null);
+            notify.success(`✅ ${res.message}`);
             await onChanged();
           }}
         />
@@ -422,6 +464,121 @@ function ReplaceModal({
         <p className="text-xs text-[#F0F7E8]/40 mt-2">
           Hereda el lugar de quien sale. Si la cancha la había reservado quien sale, la reserva se cancela y hay que
           volver a agendar.
+        </p>
+      </div>
+      {formError && (
+        <div className="bg-red-900/30 border border-red-500/30 text-red-400 rounded-xl p-3 text-sm">{formError}</div>
+      )}
+      <div className="flex gap-3">
+        <button type="button" onClick={onClose} className="btn-ghost flex-1">
+          Cancelar
+        </button>
+        <button type="button" onClick={submit} disabled={saving} className="btn-primary flex-1 disabled:opacity-50">
+          {saving ? 'Guardando...' : 'Reemplazar'}
+        </button>
+      </div>
+    </ModalShell>
+  );
+}
+
+function GroupReplaceModal({
+  group,
+  candidates,
+  onClose,
+  onSubmit,
+}: {
+  group: MasterGroup;
+  candidates: Player[];
+  onClose: () => void;
+  onSubmit: (oldId: string, newId: string) => Promise<void>;
+}) {
+  const [outId, setOutId] = useState('');
+  const [inId, setInId] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
+
+  const matchesOf = (id: string) =>
+    group.matches.filter((m) => m.round === 'group' && (m.player1_id === id || m.player2_id === id));
+  const outgoing = group.players.find((gp) => gp.player_id === outId);
+  const incoming = candidates.find((c) => c.id === inId);
+  const played = outId ? matchesOf(outId).filter((m) => m.status === 'completed').length : 0;
+  const pending = outId ? matchesOf(outId).length - played : 0;
+
+  const submit = async () => {
+    if (saving) return;
+    if (!outgoing || !incoming) {
+      setFormError('Elige quién sale y quién entra.');
+      return;
+    }
+    if (
+      !confirm(
+        `¿${incoming.name} reemplaza a ${outgoing.player.name} en el ${group.name}?\n\n` +
+          `Los ${played} partido(s) ya jugados quedan a nombre de ${outgoing.player.name}. ` +
+          `${incoming.name} juega los ${pending} que faltan y hereda su récord en la tabla.`,
+      )
+    )
+      return;
+    setSaving(true);
+    setFormError('');
+    try {
+      await onSubmit(outgoing.player_id, incoming.id);
+    } catch (e) {
+      setFormError(e instanceof Error ? e.message : 'No se pudo hacer el reemplazo.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <ModalShell title="Reemplazar jugador" subtitle={`Round robin · ${group.name}`} onClose={onClose}>
+      <div>
+        <p className="label mb-2">¿Quién no sigue?</p>
+        <div className="grid grid-cols-2 gap-2">
+          {group.players.map((gp) => {
+            const left = matchesOf(gp.player_id).filter((m) => m.status !== 'completed').length;
+            return (
+              <button
+                key={gp.id}
+                type="button"
+                disabled={left === 0}
+                onClick={() => setOutId(gp.player_id)}
+                className={
+                  'p-3 rounded-xl border-2 text-sm font-semibold transition disabled:opacity-30 ' +
+                  (outId === gp.player_id
+                    ? 'border-amber-400 bg-amber-900/20 text-amber-300'
+                    : 'border-[#1e4020] bg-[#152b18] text-[#F0F7E8]/60 hover:border-amber-500/40')
+                }
+              >
+                {gp.player.name}
+                <span className="block text-xs font-normal text-[#F0F7E8]/40">
+                  {left === 0 ? 'Sin partidos pendientes' : `Le quedan ${left}`}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div>
+        <label className="label block mb-2" htmlFor="master-group-replacement">
+          Reemplazante
+        </label>
+        <select
+          id="master-group-replacement"
+          className="field w-full"
+          value={inId}
+          onChange={(e) => setInId(e.target.value)}
+        >
+          <option value="">Elegir jugador…</option>
+          {candidates.map((c) => (
+            <option key={c.id} value={c.id}>
+              #{c.position} · {c.name}
+            </option>
+          ))}
+        </select>
+        <p className="text-xs text-[#F0F7E8]/40 mt-2">
+          Los partidos ya jugados quedan como están. El reemplazante juega los que faltan (puede fijar fecha, reservar
+          cancha e ingresar resultados) y toma su lugar en la tabla con el récord que traía. Si una cancha la había
+          reservado quien sale, esa reserva se cancela y hay que volver a agendar.
         </p>
       </div>
       {formError && (
