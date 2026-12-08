@@ -336,6 +336,36 @@ export const api = {
     }
   },
 
+  /**
+   * Reemplaza a un jugador del round robin ya comenzado (admin). Sus partidos
+   * jugados quedan; los pendientes pasan al reemplazante.
+   */
+  replaceMasterGroupPlayer: async (groupId: string, oldPlayerId: string, newPlayerId: string): Promise<{ message: string }> => {
+    const res = await authFetch(`${API_URL}/master/groups/${groupId}/replace-player`, {
+      method: 'PATCH', headers: JSON_HEADERS,
+      body: JSON.stringify({ old_player_id: oldPlayerId, new_player_id: newPlayerId }),
+    });
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({}));
+      throw new Error((Array.isArray(e.message) ? e.message.join(', ') : e.message) || 'Error al reemplazar');
+    }
+    return res.json();
+  },
+
+  /** Cambia las fechas (AAAA-MM-DD) de un cuadro Master ya generado (admin). */
+  updateMasterDates: async (
+    masterSeasonId: string,
+    dates: { round_robin_start?: string; round_robin_end?: string; final_date?: string },
+  ): Promise<void> => {
+    const res = await authFetch(`${API_URL}/master/${masterSeasonId}/dates`, {
+      method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify(dates),
+    });
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({}));
+      throw new Error((Array.isArray(e.message) ? e.message.join(', ') : e.message) || 'Error al cambiar las fechas');
+    }
+  },
+
   getMasterCategory: async (category: string, season?: string): Promise<MasterSeason | null> => {
     const query = season ? `?season=${encodeURIComponent(season)}` : '';
     const res = await authFetch(`${API_URL}/master/${category}${query}`);
