@@ -257,13 +257,50 @@ export default function AdminPage() {
     catch (err: any) { error(err.message || 'Error'); }
   };
 
+  // Si la escalerilla se movió desde ese partido, el backend no devuelve las
+  // posiciones solo (desordenaría esos otros cambios) y pregunta: se puede
+  // seguir dejando las posiciones como están.
+  const askKeepPositions = (err: any) =>
+    err?.code === 'LADDER_CHANGED' &&
+    confirm(`⚠️ ${err.message}\n\n¿Continuar sin mover posiciones?`);
+
   const handleResolveChallenge = async (challengeId: string, winnerId: string, score: string) => {
-    try {
-      await api.resolveChallenge(challengeId, winnerId, score);
+    const wasCompleted = selectedChallenge?.status === 'completed';
+    const done = async () => {
       await fetchData();
       setShowChallengeModal(false); setSelectedChallenge(null);
-      success('Desafío resuelto correctamente.');
-    } catch (err: any) { error(err.message || 'Error al resolver desafío'); }
+      success(wasCompleted ? 'Resultado corregido.' : 'Desafío resuelto correctamente.');
+    };
+    try {
+      await api.resolveChallenge(challengeId, winnerId, score);
+      await done();
+    } catch (err: any) {
+      if (askKeepPositions(err)) {
+        try { await api.resolveChallenge(challengeId, winnerId, score, true); await done(); }
+        catch (e: any) { error(e.message || 'Error al corregir el resultado'); }
+        return;
+      }
+      error(err.message || 'Error al resolver desafío');
+    }
+  };
+
+  const handleDeleteResult = async (challengeId: string) => {
+    const done = async (message: string) => {
+      await fetchData();
+      setShowChallengeModal(false); setSelectedChallenge(null);
+      success(message);
+    };
+    try {
+      const res = await api.deleteChallengeResult(challengeId);
+      await done(res.message);
+    } catch (err: any) {
+      if (askKeepPositions(err)) {
+        try { const res = await api.deleteChallengeResult(challengeId, true); await done(res.message); }
+        catch (e: any) { error(e.message || 'Error al borrar el resultado'); }
+        return;
+      }
+      error(err.message || 'Error al borrar el resultado');
+    }
   };
 
   const handleCancelChallenge = async (challengeId: string, fromModal = false) => {
@@ -852,6 +889,7 @@ export default function AdminPage() {
         challenge={selectedChallenge}
         onResolve={handleResolveChallenge}
         onCancel={(id) => handleCancelChallenge(id, true)}
+        onDeleteResult={handleDeleteResult}
         onExtend={handleExtendDeadline}
       />
 

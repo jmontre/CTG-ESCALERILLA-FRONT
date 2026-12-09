@@ -29,6 +29,13 @@ async function authFetch(url: string, init: RequestInit = {}): Promise<Response>
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
+/** Error del backend con su `code` (ej. 'LADDER_CHANGED'), para decidir qué preguntar. */
+export class AdminApiError extends Error {
+  constructor(message: string, public code?: string) {
+    super(message);
+  }
+}
+
 export const api = {
   // Auth
   login: async (username: string, password: string): Promise<AuthResponse> => {
@@ -219,11 +226,28 @@ export const api = {
   },
 
   // Admin - Challenges
-  resolveChallenge: async (challengeId: string, winnerId: string, score: string): Promise<Challenge> => {
+  /**
+   * Resolver un desafío o corregir uno ya completado. Si se cambia el ganador
+   * y la escalerilla se movió desde ese partido, el backend responde 409 con
+   * `code: 'LADDER_CHANGED'` (ver `AdminApiError`); se reintenta con
+   * `keepPositions` para guardar sin mover posiciones.
+   */
+  resolveChallenge: async (challengeId: string, winnerId: string, score: string, keepPositions = false): Promise<Challenge> => {
     const res = await authFetch(`${API_URL}/admin/challenges/${challengeId}/resolve`, {
-      method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ winnerId, score }),
+      method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ winnerId, score, keepPositions }),
     });
-    if (!res.ok) { const e = await res.json(); throw new Error(e.message || 'Error al resolver desafío'); }
+    if (!res.ok) { const e = await res.json().catch(() => ({})); throw new AdminApiError(e.message || 'Error al resolver desafío', e.code); }
+    return res.json();
+  },
+
+  /**
+   * Borra el resultado ingresado de un desafío: vuelve a "por jugar" y se
+   * deshacen posiciones y estadísticas. Mismo 409 `LADDER_CHANGED` que arriba.
+   */
+  deleteChallengeResult: async (challengeId: string, keepPositions = false): Promise<{ message: string; positions_reverted: boolean }> => {
+    const qs = keepPositions ? '?keepPositions=true' : '';
+    const res = await authFetch(`${API_URL}/admin/challenges/${challengeId}/result${qs}`, { method: 'DELETE' });
+    if (!res.ok) { const e = await res.json().catch(() => ({})); throw new AdminApiError(e.message || 'Error al borrar el resultado', e.code); }
     return res.json();
   },
 
@@ -322,6 +346,22 @@ export const api = {
       method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ winner_id: winnerId, score }),
     });
     if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.message || 'Error al registrar el resultado'); }
+  },
+
+  /** Corrige ganador y/o marcador de un partido del Master ya completado (admin). */
+  editMasterResult: async (matchId: string, winnerId: string, score: string): Promise<{ message: string }> => {
+    const res = await authFetch(`${API_URL}/master/matches/${matchId}/result`, {
+      method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify({ winner_id: winnerId, score }),
+    });
+    if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.message || 'Error al corregir el resultado'); }
+    return res.json();
+  },
+
+  /** Borra el resultado de un partido del Master: vuelve a pendiente (admin). */
+  clearMasterResult: async (matchId: string): Promise<{ message: string }> => {
+    const res = await authFetch(`${API_URL}/master/matches/${matchId}/result`, { method: 'DELETE' });
+    if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.message || 'Error al borrar el resultado'); }
+    return res.json();
   },
 
   /** Reemplaza a un jugador de un partido de playoff pendiente (admin). */
