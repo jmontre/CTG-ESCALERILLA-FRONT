@@ -84,6 +84,27 @@ export default function MasterMatchesAdmin({
     return ids;
   }, [allSeasons]);
 
+  // Borrar un resultado mal ingresado: el partido vuelve a pendiente. Si ya se
+  // había armado la fase siguiente y nadie la jugó, el backend la deshace.
+  const clearResult = async (m: MasterMatch) => {
+    const next =
+      m.round === 'playoff'
+        ? '\n\nSi los grupos del round robin ya estaban armados (y nadie jugó todavía), se deshacen hasta que se cargue de nuevo.'
+        : m.round === 'group'
+          ? '\n\nSe descuenta de la tabla del grupo. Si las semifinales ya estaban armadas (y nadie las jugó), se deshacen.'
+          : m.round === 'semifinal'
+            ? '\n\nSi la final ya estaba armada (y no se jugó), se deshace.'
+            : '';
+    if (!confirm(`¿Borrar el resultado de ${m.player1.name} vs ${m.player2.name}?\n\nEl partido vuelve a quedar pendiente para que se ingrese de nuevo.${next}`)) return;
+    try {
+      const res = await api.clearMasterResult(m.id);
+      notify.success(`✅ ${res.message}`);
+      await onChanged();
+    } catch (e) {
+      notify.error(e instanceof Error ? e.message : 'No se pudo borrar el resultado.');
+    }
+  };
+
   if (sections.length === 0) {
     return <p className="text-sm text-[#F0F7E8]/40">Este cuadro todavía no tiene partidos.</p>;
   }
@@ -111,6 +132,7 @@ export default function MasterMatchesAdmin({
                 match={m}
                 onResult={() => setResultFor(m)}
                 onReplace={() => setReplaceFor(m)}
+                onClear={() => clearResult(m)}
               />
             ))}
           </div>
@@ -122,9 +144,15 @@ export default function MasterMatchesAdmin({
           match={resultFor}
           onClose={() => setResultFor(null)}
           onSubmit={async (winnerId, score) => {
-            await api.adminMasterResult(resultFor.id, winnerId, score);
-            setResultFor(null);
-            notify.success('✅ Resultado registrado.');
+            if (resultFor.status === 'completed') {
+              const res = await api.editMasterResult(resultFor.id, winnerId, score);
+              setResultFor(null);
+              notify.success(`✅ ${res.message}`);
+            } else {
+              await api.adminMasterResult(resultFor.id, winnerId, score);
+              setResultFor(null);
+              notify.success('✅ Resultado registrado.');
+            }
             await onChanged();
           }}
         />
@@ -169,10 +197,12 @@ function MatchRow({
   match,
   onResult,
   onReplace,
+  onClear,
 }: {
   match: MasterMatch;
   onResult: () => void;
   onReplace: () => void;
+  onClear: () => void;
 }) {
   const completed = match.status === 'completed';
   const disputed = match.status === 'disputed';
@@ -252,6 +282,34 @@ function MatchRow({
               Reemplazar jugador
             </button>
           )}
+          {hasReport && (
+            <button
+              type="button"
+              onClick={onClear}
+              className="text-xs text-red-300 border border-red-500/30 rounded-lg px-3 py-1.5 hover:bg-red-900/20 transition"
+            >
+              Borrar resultado
+            </button>
+          )}
+        </div>
+      )}
+
+      {completed && (
+        <div className="flex gap-2 mt-2">
+          <button
+            type="button"
+            onClick={onResult}
+            className="flex-1 text-xs text-[#F0F7E8]/70 border border-[#1e4020] rounded-lg py-1.5 hover:border-ctg-green/40 hover:text-[#F0F7E8] transition"
+          >
+            Editar resultado
+          </button>
+          <button
+            type="button"
+            onClick={onClear}
+            className="flex-1 text-xs text-red-300 border border-red-500/30 rounded-lg py-1.5 hover:bg-red-900/20 transition"
+          >
+            Borrar resultado
+          </button>
         </div>
       )}
     </div>
@@ -297,8 +355,12 @@ function ResultModal({
   onClose: () => void;
   onSubmit: (winnerId: string, score: string) => Promise<void>;
 }) {
-  // Si los dos reportaron el mismo ganador o uno solo reportó, se precarga.
-  const reported = match.player1_result ?? match.player2_result ?? null;
+  // Si ya está completado (corrección) se precarga el resultado actual; si no,
+  // lo que reportaron (los dos el mismo ganador, o uno solo).
+  const isEdit = match.status === 'completed';
+  const reported = isEdit
+    ? { winnerId: match.winner_id ?? '', score: match.score ?? '' }
+    : (match.player1_result ?? match.player2_result ?? null);
   const [winnerId, setWinnerId] = useState(reported?.winnerId ?? '');
   const [score, setScore] = useState(reported?.score ?? '');
   const [saving, setSaving] = useState(false);
@@ -323,7 +385,7 @@ function ResultModal({
 
   return (
     <ModalShell
-      title={match.status === 'disputed' ? '⚠️ Resolver disputa' : 'Ingresar resultado'}
+      title={isEdit ? '✏️ Editar resultado' : match.status === 'disputed' ? '⚠️ Resolver disputa' : 'Ingresar resultado'}
       subtitle={`${ROUND_LABEL[match.round]} · ${match.player1.name} vs ${match.player2.name}`}
       onClose={onClose}
     >
@@ -366,6 +428,12 @@ function ResultModal({
           Marcar como W.O.
         </button>
       </div>
+      {isEdit && (
+        <p className="text-xs text-amber-300/80 bg-amber-900/20 border border-amber-500/20 rounded-xl p-3">
+          Se recalcula la tabla del grupo. Si cambias el ganador y la fase siguiente ya estaba armada, se vuelve a armar
+          (solo si nadie la jugó todavía).
+        </p>
+      )}
       {formError && (
         <div className="bg-red-900/30 border border-red-500/30 text-red-400 rounded-xl p-3 text-sm">{formError}</div>
       )}
@@ -374,7 +442,7 @@ function ResultModal({
           Cancelar
         </button>
         <button type="button" onClick={submit} disabled={saving} className="btn-primary flex-1 disabled:opacity-50">
-          {saving ? 'Guardando...' : 'Confirmar resultado'}
+          {saving ? 'Guardando...' : isEdit ? 'Guardar corrección' : 'Confirmar resultado'}
         </button>
       </div>
     </ModalShell>

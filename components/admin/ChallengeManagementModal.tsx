@@ -10,6 +10,8 @@ interface ChallengeManagementModalProps {
   challenge: Challenge | null;
   onResolve: (challengeId: string, winnerId: string, score: string) => void | Promise<void>;
   onCancel: (challengeId: string) => void;
+  /** Borra el resultado ingresado: el desafío vuelve a "por jugar". */
+  onDeleteResult: (challengeId: string) => void | Promise<void>;
   onExtend: (challengeId: string, hours: number, type: 'accept' | 'play') => void;
 }
 
@@ -19,6 +21,7 @@ export default function ChallengeManagementModal({
   challenge,
   onResolve,
   onCancel,
+  onDeleteResult,
   onExtend,
 }: ChallengeManagementModalProps) {
   const [winnerId, setWinnerId] = useState('');
@@ -41,6 +44,20 @@ export default function ChallengeManagementModal({
     setResolving(true);
     try {
       await onResolve(challenge.id, winnerId, score);
+    } finally {
+      setResolving(false);
+    }
+  };
+
+  const handleDeleteResult = async () => {
+    if (resolving) return;
+    const message = challenge.status === 'completed'
+      ? '¿Borrar el resultado de este partido?\n\nSe deshacen los cambios de posición, las estadísticas (W-L) y la inmunidad/vulnerabilidad que dejó. El desafío vuelve a "por jugar" para que los jugadores ingresen el resultado de nuevo.'
+      : '¿Borrar los resultados ingresados?\n\nEl desafío vuelve a "por jugar" para que los jugadores lo ingresen de nuevo.';
+    if (!confirm(message)) return;
+    setResolving(true);
+    try {
+      await onDeleteResult(challenge.id);
     } finally {
       setResolving(false);
     }
@@ -69,6 +86,9 @@ export default function ChallengeManagementModal({
   const isCompleted = challenge.status === 'completed';
   const isPending   = challenge.status === 'pending';
   const isAccepted  = challenge.status === 'accepted';
+  // Hay algo que borrar: resultado final, disputa, o uno de los dos ya lo ingresó.
+  const hasResult = isCompleted || isDisputed ||
+    (isAccepted && (!!challenge.challenger_result || !!challenge.challenged_result));
 
   const getTimeLeft = (deadline: string) => {
     const diff = new Date(deadline).getTime() - Date.now();
@@ -223,7 +243,7 @@ export default function ChallengeManagementModal({
               {isCompleted && (
                 <div className="bg-amber-900/20 border border-amber-500/20 rounded-xl p-3">
                   <p className="text-sm text-amber-300/80">
-                    ⚠️ <strong className="text-amber-300">Nota:</strong> Al editar un partido completado, se actualizarán las estadísticas y el ranking según el nuevo resultado.
+                    ⚠️ <strong className="text-amber-300">Nota:</strong> Si cambias el ganador, se deshace el resultado anterior (posiciones, W-L, inmunidad) y se aplica el nuevo. Con el mismo ganador solo se corrige el marcador.
                   </p>
                 </div>
               )}
@@ -234,6 +254,11 @@ export default function ChallengeManagementModal({
               <button onClick={onClose} disabled={resolving} className="btn-ghost flex-1 disabled:opacity-40">
                 Cerrar
               </button>
+              {hasResult && (
+                <button onClick={handleDeleteResult} disabled={resolving} className="btn-danger disabled:opacity-40">
+                  Borrar resultado
+                </button>
+              )}
               <button onClick={handleCancel} disabled={resolving} className="btn-danger disabled:opacity-40">
                 {isCompleted ? 'Anular Partido' : 'Cancelar Desafío'}
               </button>

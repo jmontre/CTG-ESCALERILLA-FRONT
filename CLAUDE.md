@@ -224,7 +224,9 @@ POST /admin/challenges/:id/resolve   api.resolveChallenge(id, winnerId, score)
 DEL  /admin/challenges/:id           api.cancelChallenge(id)
 DEL  /admin/challenges/:id/force     api.forceDeleteChallenge(id)
 POST /admin/challenges/:id/extend    api.extendDeadline(id, hours, type)
+DEL  /admin/challenges/:id/result    api.deleteChallengeResult(id, keepPositions?)   # borra resultado, vuelve a "por jugar"
 ```
+`resolveChallenge` sobre un desafío completado con otro ganador corrige el resultado (el backend deshace posiciones y stats). Si la escalerilla se movió desde entonces responde 409 `code: 'LADDER_CHANGED'` (`AdminApiError`) y el panel pregunta si seguir con `keepPositions`.
 
 **Reservations**
 ```
@@ -266,6 +268,8 @@ GET   /master/:category                    api.getMasterCategory(category)
 POST  /master/generate                     api.generateMaster({ category, fechas, exclude_player_ids })   # admin
 DEL   /master/:id                          api.deleteMaster(id)                                           # admin
 POST  /master/matches/:id/result           api.adminMasterResult(id, winnerId, score)                     # admin
+PATCH /master/matches/:id/result           api.editMasterResult(id, winnerId, score)                      # admin, corrige uno completado
+DEL   /master/matches/:id/result           api.clearMasterResult(id)                                      # admin, vuelve a pendiente
 PATCH /master/matches/:id/replace-player   api.replaceMasterPlayer(id, oldId, newId)                      # admin
 PATCH /master/matches/:id/schedule         (fetch directo en app/master — pendiente pasar a api)
 POST  /master/matches/:id/player-result    (fetch directo en app/master — pendiente pasar a api)
