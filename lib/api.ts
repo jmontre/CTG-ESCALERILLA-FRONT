@@ -244,8 +244,12 @@ export const api = {
    * Borra el resultado ingresado de un desafío: vuelve a "por jugar" y se
    * deshacen posiciones y estadísticas. Mismo 409 `LADDER_CHANGED` que arriba.
    */
-  deleteChallengeResult: async (challengeId: string, keepPositions = false): Promise<{ message: string; positions_reverted: boolean }> => {
-    const qs = keepPositions ? '?keepPositions=true' : '';
+  deleteChallengeResult: async (challengeId: string, keepPositions = false, playerId?: string): Promise<{ message: string; positions_reverted: boolean }> => {
+    // Con playerId borra solo lo que ingresó ese jugador (el del otro queda).
+    const params = new URLSearchParams();
+    if (keepPositions) params.set('keepPositions', 'true');
+    if (playerId) params.set('player', playerId);
+    const qs = params.toString() ? `?${params}` : '';
     const res = await authFetch(`${API_URL}/admin/challenges/${challengeId}/result${qs}`, { method: 'DELETE' });
     if (!res.ok) { const e = await res.json().catch(() => ({})); throw new AdminApiError(e.message || 'Error al borrar el resultado', e.code); }
     return res.json();
@@ -358,8 +362,9 @@ export const api = {
   },
 
   /** Borra el resultado de un partido del Master: vuelve a pendiente (admin). */
-  clearMasterResult: async (matchId: string): Promise<{ message: string }> => {
-    const res = await authFetch(`${API_URL}/master/matches/${matchId}/result`, { method: 'DELETE' });
+  clearMasterResult: async (matchId: string, playerId?: string): Promise<{ message: string }> => {
+    const qs = playerId ? `?player=${encodeURIComponent(playerId)}` : '';
+    const res = await authFetch(`${API_URL}/master/matches/${matchId}/result${qs}`, { method: 'DELETE' });
     if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.message || 'Error al borrar el resultado'); }
     return res.json();
   },

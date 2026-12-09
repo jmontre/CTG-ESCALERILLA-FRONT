@@ -284,6 +284,15 @@ export default function AdminPage() {
     }
   };
 
+  const handleDeletePlayerReport = async (challengeId: string, playerId: string) => {
+    try {
+      const res = await api.deleteChallengeResult(challengeId, false, playerId);
+      await fetchData();
+      setShowChallengeModal(false); setSelectedChallenge(null);
+      success(res.message);
+    } catch (err: any) { error(err.message || 'Error al borrar el resultado'); }
+  };
+
   const handleDeleteResult = async (challengeId: string) => {
     const done = async (message: string) => {
       await fetchData();
@@ -890,6 +899,7 @@ export default function AdminPage() {
         onResolve={handleResolveChallenge}
         onCancel={(id) => handleCancelChallenge(id, true)}
         onDeleteResult={handleDeleteResult}
+        onDeletePlayerReport={handleDeletePlayerReport}
         onExtend={handleExtendDeadline}
       />
 

@@ -105,6 +105,19 @@ export default function MasterMatchesAdmin({
     }
   };
 
+  // Borrar solo lo que ingresó un jugador (se equivocó): el del otro queda.
+  const clearReport = async (m: MasterMatch, playerId: string) => {
+    const name = playerId === m.player1_id ? m.player1.name : m.player2.name;
+    if (!confirm(`¿Borrar el resultado que ingresó ${name}?\n\nEl del otro jugador se mantiene y ${name} podrá ingresarlo de nuevo.`)) return;
+    try {
+      const res = await api.clearMasterResult(m.id, playerId);
+      notify.success(`✅ ${res.message}`);
+      await onChanged();
+    } catch (e) {
+      notify.error(e instanceof Error ? e.message : 'No se pudo borrar el resultado.');
+    }
+  };
+
   if (sections.length === 0) {
     return <p className="text-sm text-[#F0F7E8]/40">Este cuadro todavía no tiene partidos.</p>;
   }
@@ -133,6 +146,7 @@ export default function MasterMatchesAdmin({
                 onResult={() => setResultFor(m)}
                 onReplace={() => setReplaceFor(m)}
                 onClear={() => clearResult(m)}
+                onClearReport={(playerId) => clearReport(m, playerId)}
               />
             ))}
           </div>
@@ -198,11 +212,13 @@ function MatchRow({
   onResult,
   onReplace,
   onClear,
+  onClearReport,
 }: {
   match: MasterMatch;
   onResult: () => void;
   onReplace: () => void;
   onClear: () => void;
+  onClearReport: (playerId: string) => void;
 }) {
   const completed = match.status === 'completed';
   const disputed = match.status === 'disputed';
@@ -245,22 +261,40 @@ function MatchRow({
       </div>
 
       {!completed && hasReport && (
-        <div className="mt-2 text-xs text-[#F0F7E8]/50 space-y-0.5">
+        <div className="mt-2 text-xs text-[#F0F7E8]/50 space-y-1.5">
           {match.player1_result && (
-            <p>
-              {match.player1.name} reportó: gana {name(match.player1_result.winnerId)} · {match.player1_result.score}
-            </p>
+            <div className="flex items-start justify-between gap-2">
+              <p>
+                {match.player1.name} reportó: gana {name(match.player1_result.winnerId)} · {match.player1_result.score}
+              </p>
+              <button
+                type="button"
+                onClick={() => onClearReport(match.player1_id)}
+                className="shrink-0 text-red-300 border border-red-500/30 rounded-md px-2 py-0.5 hover:bg-red-900/20 transition"
+              >
+                Borrar
+              </button>
+            </div>
           )}
           {match.player2_result && (
-            <p>
-              {match.player2.name} reportó: gana {name(match.player2_result.winnerId)} · {match.player2_result.score}
-            </p>
+            <div className="flex items-start justify-between gap-2">
+              <p>
+                {match.player2.name} reportó: gana {name(match.player2_result.winnerId)} · {match.player2_result.score}
+              </p>
+              <button
+                type="button"
+                onClick={() => onClearReport(match.player2_id)}
+                className="shrink-0 text-red-300 border border-red-500/30 rounded-md px-2 py-0.5 hover:bg-red-900/20 transition"
+              >
+                Borrar
+              </button>
+            </div>
           )}
         </div>
       )}
 
       {!completed && (
-        <div className="flex gap-2 mt-2">
+        <div className="flex flex-wrap gap-2 mt-2">
           <button
             type="button"
             onClick={onResult}
@@ -288,7 +322,7 @@ function MatchRow({
               onClick={onClear}
               className="text-xs text-red-300 border border-red-500/30 rounded-lg px-3 py-1.5 hover:bg-red-900/20 transition"
             >
-              Borrar resultado
+              {match.player1_result && match.player2_result ? 'Borrar ambos' : 'Borrar resultado'}
             </button>
           )}
         </div>
