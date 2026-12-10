@@ -10,6 +10,10 @@ interface ChallengeManagementModalProps {
   challenge: Challenge | null;
   onResolve: (challengeId: string, winnerId: string, score: string) => void | Promise<void>;
   onCancel: (challengeId: string) => void;
+  /** Borra el resultado ingresado: el desafío vuelve a "por jugar". */
+  onDeleteResult: (challengeId: string) => void | Promise<void>;
+  /** Borra solo lo que ingresó un jugador (el del otro queda). */
+  onDeletePlayerReport: (challengeId: string, playerId: string) => void | Promise<void>;
   onExtend: (challengeId: string, hours: number, type: 'accept' | 'play') => void;
 }
 
@@ -19,6 +23,8 @@ export default function ChallengeManagementModal({
   challenge,
   onResolve,
   onCancel,
+  onDeleteResult,
+  onDeletePlayerReport,
   onExtend,
 }: ChallengeManagementModalProps) {
   const [winnerId, setWinnerId] = useState('');
@@ -41,6 +47,31 @@ export default function ChallengeManagementModal({
     setResolving(true);
     try {
       await onResolve(challenge.id, winnerId, score);
+    } finally {
+      setResolving(false);
+    }
+  };
+
+  const handleDeleteResult = async () => {
+    if (resolving) return;
+    const message = challenge.status === 'completed'
+      ? '¿Borrar el resultado de este partido?\n\nSe deshacen los cambios de posición, las estadísticas (W-L) y la inmunidad/vulnerabilidad que dejó. El desafío vuelve a "por jugar" para que los jugadores ingresen el resultado de nuevo.'
+      : '¿Borrar los resultados ingresados?\n\nEl desafío vuelve a "por jugar" para que los jugadores lo ingresen de nuevo.';
+    if (!confirm(message)) return;
+    setResolving(true);
+    try {
+      await onDeleteResult(challenge.id);
+    } finally {
+      setResolving(false);
+    }
+  };
+
+  const handleDeletePlayerReport = async (playerId: string, name?: string) => {
+    if (resolving) return;
+    if (!confirm(`¿Borrar el resultado que ingresó ${name ?? 'este jugador'}?\n\nEl del otro jugador se mantiene. ${name ?? 'El jugador'} podrá ingresarlo de nuevo.`)) return;
+    setResolving(true);
+    try {
+      await onDeletePlayerReport(challenge.id, playerId);
     } finally {
       setResolving(false);
     }
@@ -69,6 +100,9 @@ export default function ChallengeManagementModal({
   const isCompleted = challenge.status === 'completed';
   const isPending   = challenge.status === 'pending';
   const isAccepted  = challenge.status === 'accepted';
+  // Hay algo que borrar: resultado final, disputa, o uno de los dos ya lo ingresó.
+  const hasResult = isCompleted || isDisputed ||
+    (isAccepted && (!!challenge.challenger_result || !!challenge.challenged_result));
 
   const getTimeLeft = (deadline: string) => {
     const diff = new Date(deadline).getTime() - Date.now();
@@ -163,11 +197,18 @@ export default function ChallengeManagementModal({
                 )}
               </div>
 
-              {isDisputed && (
+              {(isDisputed || isAccepted) && (challenge.challenger_result || challenge.challenged_result) && (
                 <div className="mt-4 space-y-3">
                   {challenge.challenger_result && (
                     <div className="bg-blue-900/20 border border-blue-500/20 rounded-lg p-3">
-                      <p className="text-sm font-semibold text-blue-300 mb-1">Resultado de {challenge.challenger?.name}:</p>
+                      <div className="flex items-start justify-between gap-2 mb-1">
+                        <p className="text-sm font-semibold text-blue-300">Resultado de {challenge.challenger?.name}:</p>
+                        <button type="button" disabled={resolving}
+                          onClick={() => handleDeletePlayerReport(challenge.challenger_id, challenge.challenger?.name)}
+                          className="shrink-0 text-xs text-red-300 border border-red-500/30 rounded-lg px-2.5 py-1 hover:bg-red-900/20 transition disabled:opacity-40">
+                          Borrar
+                        </button>
+                      </div>
                       <p className="text-sm text-blue-300/80">
                         Marcador: {challenge.challenger_result.score}<br />
                         Ganador: {challenge.challenger_result.winnerId === challenge.challenger_id ? challenge.challenger?.name : challenge.challenged?.name}
@@ -176,7 +217,14 @@ export default function ChallengeManagementModal({
                   )}
                   {challenge.challenged_result && (
                     <div className="bg-ctg-green/10 border border-ctg-green/25 rounded-lg p-3">
-                      <p className="text-sm font-semibold text-ctg-green mb-1">Resultado de {challenge.challenged?.name}:</p>
+                      <div className="flex items-start justify-between gap-2 mb-1">
+                        <p className="text-sm font-semibold text-ctg-green">Resultado de {challenge.challenged?.name}:</p>
+                        <button type="button" disabled={resolving}
+                          onClick={() => handleDeletePlayerReport(challenge.challenged_id, challenge.challenged?.name)}
+                          className="shrink-0 text-xs text-red-300 border border-red-500/30 rounded-lg px-2.5 py-1 hover:bg-red-900/20 transition disabled:opacity-40">
+                          Borrar
+                        </button>
+                      </div>
                       <p className="text-sm text-ctg-green/80">
                         Marcador: {challenge.challenged_result.score}<br />
                         Ganador: {challenge.challenged_result.winnerId === challenge.challenger_id ? challenge.challenger?.name : challenge.challenged?.name}
@@ -223,17 +271,22 @@ export default function ChallengeManagementModal({
               {isCompleted && (
                 <div className="bg-amber-900/20 border border-amber-500/20 rounded-xl p-3">
                   <p className="text-sm text-amber-300/80">
-                    ⚠️ <strong className="text-amber-300">Nota:</strong> Al editar un partido completado, se actualizarán las estadísticas y el ranking según el nuevo resultado.
+                    ⚠️ <strong className="text-amber-300">Nota:</strong> Si cambias el ganador, se deshace el resultado anterior (posiciones, W-L, inmunidad) y se aplica el nuevo. Con el mismo ganador solo se corrige el marcador.
                   </p>
                 </div>
               )}
             </div>
 
             {/* Botones */}
-            <div className="flex gap-3 pt-2">
+            <div className="grid grid-cols-2 gap-3 pt-2 sm:flex sm:flex-wrap">
               <button onClick={onClose} disabled={resolving} className="btn-ghost flex-1 disabled:opacity-40">
                 Cerrar
               </button>
+              {hasResult && (
+                <button onClick={handleDeleteResult} disabled={resolving} className="btn-danger disabled:opacity-40">
+                  {isCompleted ? 'Borrar resultado' : 'Borrar ambos'}
+                </button>
+              )}
               <button onClick={handleCancel} disabled={resolving} className="btn-danger disabled:opacity-40">
                 {isCompleted ? 'Anular Partido' : 'Cancelar Desafío'}
               </button>
