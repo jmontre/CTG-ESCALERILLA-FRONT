@@ -19,6 +19,7 @@ Sistema de escalerilla, reserva de canchas y torneo Master para el **Club de Ten
 | TypeScript | ^5 |
 | Tailwind CSS | ^3.4.17 |
 | xlsx (export Excel) | ^0.18.5 |
+| exceljs (Excel completo con formato) | ^4.4.0 |
 | Fuentes (next/font/google) | Bricolage Grotesque (display) + Manrope (sans) + JetBrains Mono |
 
 Backend: NestJS + Prisma + PostgreSQL (repo separado `CTG-Backend`). Guía de onboarding general en `ONBOARDING.md`.
@@ -515,7 +516,7 @@ const { toasts, removeToast, success, error, warning, info } = useToast();
 - Hoja/sección "Luz" si hay cobro de luz configurado ese mes.
 - Librería: `xlsx` (`XLSX.utils.book_append_sheet`, `XLSX.writeFile`). El CSV lleva BOM (`'﻿'`) para compatibilidad con Excel.
 - Datos del mes completo: `api.getReservationsByMonth('YYYY-MM')`.
-- **Excel completo** (`components/admin/ReservationsExport.tsx`, en la pestaña Stats): atajos (última semana, 2 semanas, mes, 3 y 6 meses, año, todo el historial) o rango Desde/Hasta; TODAS las reservas (desafíos, Master y canceladas incluidas) con quién reservó, con quién juega, visita, luz, cuándo se reservó y motivo de cancelación, más una hoja "Resumen". Las filas vienen calculadas de `api.getReservationsExport`.
+- **Excel completo** (`components/admin/ReservationsExport.tsx`, en la pestaña Stats): atajos (última semana, 2 semanas, mes, 3 y 6 meses, año, todo el historial) o rango Desde/Hasta; TODAS las reservas (desafíos, Master y canceladas incluidas) con quién reservó, con quién juega, visita, luz, cuándo se reservó y motivo de cancelación, con formato CTG: hoja "Resumen" (logo, KPIs y tabla por mes), una hoja por mes con las columnas principales y una hoja "Todas" con todas las columnas. Las filas vienen calculadas de `api.getReservationsExport`; el libro se arma con **exceljs** en `lib/reservationsExcel.ts` (cargado con `import()` para no pesar en el panel). SheetJS community no escribe estilos, por eso este export no usa `xlsx`.
 
 ---
 
