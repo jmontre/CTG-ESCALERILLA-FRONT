@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import * as XLSX from 'xlsx';
+import ReservationsExport from '@/components/admin/ReservationsExport';
 import Header from '@/components/Header';
 import EditUserModal from '@/components/admin/EditUserModal';
 import { useAuth } from '@/hooks/useAuth';
@@ -842,6 +843,8 @@ export default function AdminReservasPage() {
                   )}
                 </div>
               </div>
+
+              <ReservationsExport />
 
               {loadingStats ? (
                 <div className="flex items-center justify-center py-20">
