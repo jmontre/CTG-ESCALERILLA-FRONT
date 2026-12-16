@@ -238,7 +238,7 @@ GET  /reservations/player/:id     api.getPlayerReservations(playerId)
 GET  /reservations?date=          api.getAllReservations(date?)
 GET  /reservations?month=         api.getReservationsByMonth(month)   # para export
 GET  /reservations/stats?month=   api.getStats(month?)
-GET  /reservations/export?from=&to=  api.getReservationsExport(from, to)   # admin, Excel completo
+GET  /reservations/export?from=&to=  api.getReservationsExport(from, to)   # admin, Excel completo; null = sin límite
 POST /reservations                api.createReservation(data)
 DEL  /reservations/:id            api.cancelReservation(id)
 PATCH /reservations/:id/modify    api.modifyReservation(id, data)
@@ -515,7 +515,7 @@ const { toasts, removeToast, success, error, warning, info } = useToast();
 - Hoja/sección "Luz" si hay cobro de luz configurado ese mes.
 - Librería: `xlsx` (`XLSX.utils.book_append_sheet`, `XLSX.writeFile`). El CSV lleva BOM (`'﻿'`) para compatibilidad con Excel.
 - Datos del mes completo: `api.getReservationsByMonth('YYYY-MM')`.
-- **Excel completo** (`components/admin/ReservationsExport.tsx`, en la pestaña Stats): rango Desde/Hasta, TODAS las reservas (desafíos, Master y canceladas incluidas) con quién reservó, con quién juega, visita, luz, cuándo se reservó y motivo de cancelación, más una hoja "Resumen". Las filas vienen calculadas de `api.getReservationsExport`.
+- **Excel completo** (`components/admin/ReservationsExport.tsx`, en la pestaña Stats): atajos (última semana, 2 semanas, mes, 3 y 6 meses, año, todo el historial) o rango Desde/Hasta; TODAS las reservas (desafíos, Master y canceladas incluidas) con quién reservó, con quién juega, visita, luz, cuándo se reservó y motivo de cancelación, más una hoja "Resumen". Las filas vienen calculadas de `api.getReservationsExport`.
 
 ---
 

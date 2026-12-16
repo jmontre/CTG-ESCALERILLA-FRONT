@@ -585,9 +585,12 @@ export const api = {
     return res.json();
   },
 
-  /** Export completo (admin) entre dos fechas YYYY-MM-DD, ambas inclusive. */
-  getReservationsExport: async (from: string, to: string): Promise<{ from: string; to: string; rows: ReservationExportRow[] }> => {
-    const res = await authFetch(`${API_URL}/reservations/export?from=${from}&to=${to}`);
+  /** Export completo (admin) entre dos fechas YYYY-MM-DD, ambas inclusive. null = sin límite (los dos null: todo el historial). */
+  getReservationsExport: async (from: string | null, to: string | null): Promise<{ from: string | null; to: string | null; rows: ReservationExportRow[] }> => {
+    const qs = new URLSearchParams();
+    if (from) qs.set('from', from);
+    if (to) qs.set('to', to);
+    const res = await authFetch(`${API_URL}/reservations/export?${qs.toString()}`);
     if (!res.ok) {
       const e = await res.json().catch(() => ({}));
       throw new Error(e.message || 'Error al obtener las reservas');
