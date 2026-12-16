@@ -333,6 +333,13 @@ export interface ReservationExportRow {
   cancelled_at: string;
   cancel_reason: string;
   late_cancellation: boolean;
+  /** Socio (con nombre), Administrador o Sistema. */
+  cancelled_by: string;
+  cancel_hours_before: number | null;
+  /** Reserva que vino de modificar otra: "YYYY-MM-DD HH:mm · Cancha" que tenía antes. */
+  modified_from: string;
+  /** Reserva original modificada: "YYYY-MM-DD HH:mm · Cancha" a la que se cambió. */
+  modified_to: string;
   challenge_status: string;
   challenger_name: string;
   challenged_name: string;
