@@ -35,6 +35,12 @@ type Cell = string | number | Date | null;
 type Col = { header: string; width: number; get: (r: ReservationExportRow) => Cell; money?: boolean; date?: boolean };
 
 const yesNo = (v: boolean) => (v ? 'Sí' : 'No');
+/** "2026-12-10 20:00 · Cancha 1" → "10-12-2026 20:00 · Cancha 1" */
+const slotLabel = (s: string) => s.replace(/^(\d{4})-(\d{2})-(\d{2})/, '$3-$2-$1');
+const changeLabel = (r: ReservationExportRow) =>
+  r.modified_from ? `Viene de ${slotLabel(r.modified_from)}`
+  : r.modified_to ? `Cambiada a ${slotLabel(r.modified_to)}`
+  : '';
 const orDash = (v: string) => v || '';
 
 /** 'YYYY-MM-DD' → Date a mediodía UTC (Excel muestra el mismo día en cualquier zona). */
@@ -70,7 +76,9 @@ const MONTH_COLUMNS: Col[] = [
   { header: 'Total a cobrar',     width: 12, get: r => r.total_charge || null, money: true },
   { header: 'Reservada el',       width: 16, get: r => r.booked_at },
   { header: 'Cancelada el',       width: 16, get: r => r.cancelled_at },
+  { header: 'Canceló',            width: 24, get: r => r.cancelled_by },
   { header: 'Motivo cancelación', width: 32, get: r => r.cancel_reason },
+  { header: 'Modificación',       width: 34, get: changeLabel },
   { header: 'Partido',            width: 16, get: r => r.challenge_status },
   { header: 'Ganador',            width: 24, get: r => r.match_winner },
   { header: 'Marcador',           width: 13, get: r => r.match_score },
@@ -102,8 +110,13 @@ const ALL_COLUMNS: Col[] = [
   { header: 'Reservada el',           width: 16, get: r => r.booked_at },
   { header: 'Horas de anticipación',  width: 19, get: r => r.hours_in_advance },
   { header: 'Cancelada el',           width: 16, get: r => r.cancelled_at },
+  { header: 'Canceló',                width: 24, get: r => r.cancelled_by },
+  { header: 'Horas antes de cancelar', width: 20, get: r => r.cancel_hours_before },
   { header: 'Motivo cancelación',     width: 32, get: r => r.cancel_reason },
   { header: 'Cancelación tardía',     width: 17, get: r => (r.status === 'Cancelada' ? yesNo(r.late_cancellation) : '') },
+  { header: 'Modificada',             width: 11, get: r => yesNo(!!r.modified_from) },
+  { header: 'Modificada desde',       width: 26, get: r => (r.modified_from ? slotLabel(r.modified_from) : '') },
+  { header: 'Cambiada a',             width: 26, get: r => (r.modified_to ? slotLabel(r.modified_to) : '') },
   { header: 'Estado del partido',     width: 20, get: r => r.challenge_status },
   { header: 'Desafiante / Jugador 1', width: 24, get: r => r.challenger_name },
   { header: 'Desafiado / Jugador 2',  width: 24, get: r => r.challenged_name },
@@ -189,7 +202,7 @@ function reservationsTable(ws: ExcelJS.Worksheet, rows: ReservationExportRow[], 
 }
 
 type Totals = {
-  total: number; played: number; active: number; cancelled: number; late: number;
+  total: number; played: number; active: number; cancelled: number; late: number; modified: number;
   challenges: number; master: number; guests: number; guestMoney: number; lightMoney: number; totalMoney: number;
 };
 
@@ -201,6 +214,7 @@ function totalsOf(rows: ReservationExportRow[]): Totals {
     active: rows.filter(r => r.status === 'Activa').length,
     cancelled: rows.filter(r => r.status === 'Cancelada').length,
     late: rows.filter(r => r.late_cancellation).length,
+    modified: rows.filter(r => !!r.modified_to).length,
     challenges: live.filter(r => r.kind === 'Desafío' || r.kind === 'Partido de ingreso').length,
     master: live.filter(r => r.kind === 'Master').length,
     guests: live.filter(r => r.has_guest && r.guest_fee > 0).length,
@@ -271,8 +285,8 @@ export async function buildReservationsWorkbook(
   const summary = wb.addWorksheet('Resumen', { properties: { tabColor: { argb: C.green } } });
   summary.views = [{ showGridLines: false }];
   summary.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
-  [16, 13, 13, 13, 13, 13, 13, 13, 14, 14, 15].forEach((w, i) => { summary.getColumn(i + 1).width = w; });
-  banner(summary, 11, 'Club de Tenis Graneros · Reservas', `Período ${range} · generado el ${fmtDate(new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santiago' }))}`, logoId);
+  [30, 13, 13, 13, 13, 13, 13, 13, 13, 14, 14, 15].forEach((w, i) => { summary.getColumn(i + 1).width = w; });
+  banner(summary, 12, 'Club de Tenis Graneros · Reservas', `Período ${range} · generado el ${fmtDate(new Date().toLocaleDateString('en-CA', { timeZone: 'America/Santiago' }))}`, logoId);
 
   const tot = totalsOf(rows);
   const kpis: [string, number, boolean][] = [
@@ -304,15 +318,15 @@ export async function buildReservationsWorkbook(
   });
 
   let next = 7;
-  const monthHeaders = ['Mes', 'Reservas', 'Jugadas', 'Por jugar', 'Canceladas', 'Tardías', 'Desafíos', 'Master', 'Visitas $', 'Luz $', 'Total $'];
-  const monthRow = (label: string, t: Totals): Cell[] => [label, t.total, t.played, t.active, t.cancelled, t.late, t.challenges, t.master, t.guestMoney, t.lightMoney, t.totalMoney];
+  const monthHeaders = ['Mes', 'Reservas', 'Jugadas', 'Por jugar', 'Canceladas', 'Tardías', 'Modificadas', 'Desafíos', 'Master', 'Visitas $', 'Luz $', 'Total $'];
+  const monthRow = (label: string, t: Totals): Cell[] => [label, t.total, t.played, t.active, t.cancelled, t.late, t.modified, t.challenges, t.master, t.guestMoney, t.lightMoney, t.totalMoney];
   next = smallTable(
     summary, next, 'Por mes', monthHeaders,
     months.map(k => {
       const label = monthLabel(k);
       return monthRow(label.charAt(0).toUpperCase() + label.slice(1), totalsOf(byMonth.get(k)!));
     }),
-    [8, 9, 10],
+    [9, 10, 11],
     monthRow('Total', tot),
   );
 
@@ -324,6 +338,14 @@ export async function buildReservationsWorkbook(
     });
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   };
+  // Quién canceló: los socios se agrupan (el nombre está en cada hoja).
+  next = smallTable(
+    summary, next, 'Canceladas por quién', ['Canceló', 'Reservas'],
+    countBy(r => (r.cancelled_by.endsWith('(socio)') ? 'Socio' : r.cancelled_by), false)
+      .filter(([k]) => k !== '—'),
+  );
+  const cancelReasons = countBy(r => (r.status === 'Cancelada' ? r.cancel_reason : ''), false).filter(([k]) => k !== '—');
+  next = smallTable(summary, next, 'Motivos de cancelación', ['Motivo', 'Reservas'], cancelReasons);
   next = smallTable(summary, next, 'Por tipo (sin canceladas)', ['Tipo', 'Reservas'], countBy(r => r.kind));
   next = smallTable(summary, next, 'Por cancha (sin canceladas)', ['Cancha', 'Reservas'], countBy(r => r.court));
   next = smallTable(
