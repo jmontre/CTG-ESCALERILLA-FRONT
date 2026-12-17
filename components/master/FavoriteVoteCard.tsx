@@ -55,10 +55,10 @@ function FinalVote({ category, final, votes, onVote, sending }: {
     <div className="rounded-2xl overflow-hidden border border-[#1e4020] bg-[#152b18]">
       {/* Cara a cara */}
       {photo ? (
-        <div className="relative aspect-[4/3] sm:aspect-[16/10]">
+        <div className="relative aspect-[6/5]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={photo.src} alt={`${formatPlayerName(left.name)} vs. ${formatPlayerName(right.name)}`}
-               className="absolute inset-0 w-full h-full object-cover" style={{ objectPosition: 'center 70%' }} />
+               className="absolute inset-0 w-full h-full object-cover" style={{ objectPosition: 'center top' }} />
           <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent no-grain" />
           <div className="absolute bottom-0 inset-x-0 p-3 flex justify-between items-end gap-2 text-white">
             <span className="order-2 self-center font-display font-black text-lg text-white bg-black/55 border border-white/20 rounded-full w-10 h-10 flex items-center justify-center backdrop-blur-sm shrink-0">

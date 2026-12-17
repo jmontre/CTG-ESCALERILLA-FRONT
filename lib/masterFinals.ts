@@ -57,7 +57,8 @@ export function formatFinalDate(iso: string | null): string | null {
 }
 
 /**
- * Foto del cara a cara de cada final (los dos finalistas en la red). `left` es
+ * Foto del cara a cara de cada final: los dos finalistas lado a lado (recortes
+ * de sus fotos de semifinal, 1200x1000). `left` es
  * el nombre de quien aparece a la izquierda de la foto: así se ubica cada
  * nombre y su porcentaje bajo la persona correcta. Sin foto, la final se
  * muestra con la foto de perfil (o las iniciales) de cada jugador.
