@@ -52,6 +52,13 @@ Archivos ignorados por git: `.env.local`, `.env.development`, `.env.production`.
 
 ## Git y Branching
 
+### Autoría de commits y PRs (regla)
+
+- Todos los commits van **a nombre de Javier** (`Javier Montre Morales <129193992+jmontre@users.noreply.github.com>`).
+- **Nunca** agregar líneas `Co-Authored-By`, `Claude-Session` ni ninguna otra atribución a Claude/IA en commits.
+- Las descripciones de PR tampoco llevan firma ni atribución a Claude ("Generated with Claude Code", links de sesión, etc.).
+
+
 - **`main`** → producción (Vercel). Nunca pushear directo.
 - **`dev`** → rama de integración. Todo cambio va aquí primero.
 - **Feature/fix branches** → `feature/nombre` o `fix/nombre`, se mergean a `dev`.
