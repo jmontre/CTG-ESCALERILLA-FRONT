@@ -1,0 +1,38 @@
+import type { MasterFinals, MasterFinalsCategory } from '@/types';
+
+/** Color de cada categoría del Master (mismos de la escalerilla). */
+export const FINALS_CAT_COLORS: Record<string, string> = {
+  A: '#FCD34D', B: '#D1D5DB', C: '#FBA76F', D: '#8BC234',
+};
+
+/** Quiénes ya ganaron su semi en una categoría (sirve cuando la final no existe aún). */
+export function semifinalWinners(cat: MasterFinalsCategory) {
+  return cat.semifinals
+    .filter(s => s.winner_id)
+    .map(s => (s.winner_id === s.player1.id ? s.player1 : s.player2));
+}
+
+/** ¿Queda alguna final por jugar (o por definir)? Si no, no hay nada que anunciar. */
+export function hasFinalsToAnnounce(data: MasterFinals): boolean {
+  return data.categories.some(c => !c.final || (c.final.status !== 'completed' && !c.final.winner_id));
+}
+
+/**
+ * Clave del anuncio ya visto. Incluye las finales definidas: cuando se define
+ * una nueva (ej. la de C tras su semi), el anuncio vuelve a aparecer una vez.
+ */
+export function finalsSeenKey(data: MasterFinals): string {
+  const ids = data.categories.map(c => `${c.category}:${c.final?.id ?? 'tbd'}`).join('|');
+  return `${data.season?.slug ?? ''}#${ids}`;
+}
+
+export const FINALS_SEEN_STORAGE = 'ctg_finals_seen';
+
+/** Fecha de la final (guardada a medianoche UTC). */
+export function formatFinalDate(iso: string | null): string | null {
+  if (!iso) return null;
+  const s = new Date(iso).toLocaleDateString('es-CL', {
+    weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC',
+  });
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}

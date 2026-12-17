@@ -273,7 +273,12 @@ DEL   /master/matches/:id/result           api.clearMasterResult(id)            
 PATCH /master/matches/:id/replace-player   api.replaceMasterPlayer(id, oldId, newId)                      # admin
 PATCH /master/matches/:id/schedule         (fetch directo en app/master — pendiente pasar a api)
 POST  /master/matches/:id/player-result    (fetch directo en app/master — pendiente pasar a api)
+GET   /master/finals                       api.getMasterFinals()          # público: semis y finales de la temporada abierta
+GET   /master/finals/votes                 api.getMasterFinalVotes()      # socios con sesión
+POST  /master/finals/:matchId/vote         api.voteMasterFinal(id, playerId)
 ```
+
+**Anuncio de finales** (inicio): `components/master/FinalsAnnouncementModal.tsx` sale una vez para todos (clave `ctg_finals_seen` en localStorage; vuelve a salir cuando se define una final nueva). `components/master/FavoriteVoteCard.tsx` es la votación de favorito, solo con sesión; los porcentajes se ven después de votar. Todo sale de los datos del Master: una categoría sin final muestra "Partido por definir".
 
 Los partidos de playoff, semifinal y final vienen en `masterSeason.matches`; los de grupo, en `groups[].matches`.
 
