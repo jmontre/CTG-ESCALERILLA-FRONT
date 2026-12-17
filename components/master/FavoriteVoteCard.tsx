@@ -89,13 +89,17 @@ export default function FavoriteVoteCard({ data, onError }: Props) {
     }
   }
 
+  const allClosed = data.categories.length > 0 && data.categories.every(c => !!c.final?.winner_id);
+
   return (
     <section id="votacion-final" className="mt-10 max-w-xl scroll-mt-24">
       <div className="bg-[#0f2211]/90 backdrop-blur-md border border-ctg-green/25 rounded-2xl p-5">
         <div className="flex items-start justify-between gap-3 mb-4">
           <div>
             <div className="text-[10px] uppercase tracking-[0.25em] text-ctg-green font-bold">Master · Finales</div>
-            <h2 className="font-display text-xl font-bold text-[#F0F7E8] mt-1">¿Quién es tu favorito?</h2>
+            <h2 className="font-display text-xl font-bold text-[#F0F7E8] mt-1">
+              {allClosed ? 'Así votaron los socios' : '¿Quién es tu favorito?'}
+            </h2>
           </div>
           <span className="chip chip-muted shrink-0">Solo socios</span>
         </div>
@@ -131,7 +135,9 @@ export default function FavoriteVoteCard({ data, onError }: Props) {
         </div>
 
         <p className="text-[11px] text-[#F0F7E8]/40 mt-4">
-          Puedes cambiar tu voto hasta que se juegue la final. Los porcentajes aparecen al votar.
+          {allClosed
+            ? 'La votación cerró con las finales. 🏆 marca al campeón.'
+            : 'Puedes cambiar tu voto hasta que se juegue la final. Los porcentajes aparecen al votar.'}
         </p>
       </div>
     </section>

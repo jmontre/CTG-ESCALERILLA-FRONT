@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import type { MasterFinals, MasterFinalsMatch } from '@/types';
 import { formatPlayerName } from '@/lib/formatName';
-import { FINALS_CAT_COLORS, formatFinalDate, semifinalWinners } from '@/lib/masterFinals';
+import { FINALS_CAT_COLORS, allFinalsPlayed, formatFinalDate, matchSides, semifinalWinners } from '@/lib/masterFinals';
 
 /**
  * Anuncio de finalistas del Master, en el inicio. Lo ven todos (es lo mismo
@@ -52,6 +52,7 @@ export default function FinalsAnnouncementModal({ data, isLoggedIn, onClose, onV
 
   const cats = data.categories;
   const anyVotable = cats.some(c => c.final && !c.final.winner_id);
+  const champions = allFinalsPlayed(data);
 
   return (
     <div className="fixed inset-0 z-[85] flex items-center justify-center px-4 py-8 animate-fade-in">
@@ -72,7 +73,7 @@ export default function FinalsAnnouncementModal({ data, isLoggedIn, onClose, onV
               Master · {data.season?.name ?? 'Temporada en curso'}
             </p>
             <h2 className="font-display text-2xl md:text-3xl font-black text-[#F0F7E8] mt-1.5">
-              ¡Tenemos finalistas!
+              {champions ? '¡Tenemos campeones!' : '¡Tenemos finalistas!'}
             </h2>
           </div>
 
@@ -111,7 +112,15 @@ export default function FinalsAnnouncementModal({ data, isLoggedIn, onClose, onV
                          style={{ borderColor: `${color}40`, background: `${color}0d` }}>
                       <span className="font-display font-black text-lg w-7 text-center shrink-0" style={{ color }}>{c.category}</span>
                       <div className="min-w-0 flex-1">
-                        {c.final ? (
+                        {c.final && matchSides(c.final) ? (
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="text-sm text-[#F0F7E8]/75 min-w-0">
+                              <span className="font-bold text-[#F0F7E8]">{formatPlayerName(matchSides(c.final)!.winner.name)} 🏆</span>{' '}
+                              <span className="text-[#F0F7E8]/40">vs.</span> {formatPlayerName(matchSides(c.final)!.loser.name)}
+                            </div>
+                            {c.final.score && <span className="font-mono text-xs text-ctg-green shrink-0">{c.final.score}</span>}
+                          </div>
+                        ) : c.final ? (
                           <div className="text-sm font-bold text-[#F0F7E8]">
                             {formatPlayerName(c.final.player1.name)} <span className="text-[#F0F7E8]/40 font-normal">vs.</span> {formatPlayerName(c.final.player2.name)}
                           </div>
@@ -122,7 +131,9 @@ export default function FinalsAnnouncementModal({ data, isLoggedIn, onClose, onV
                               : <span className="italic">Partido por definir</span>}
                           </div>
                         )}
-                        {date && <div className="text-[11px] text-[#F0F7E8]/45 mt-0.5">{date}</div>}
+                        {c.final?.winner_id
+                          ? <div className="text-[11px] mt-0.5 font-semibold" style={{ color }}>Campeón categoría {c.category}</div>
+                          : date && <div className="text-[11px] text-[#F0F7E8]/45 mt-0.5">{date}</div>}
                       </div>
                     </div>
                   );
@@ -130,7 +141,7 @@ export default function FinalsAnnouncementModal({ data, isLoggedIn, onClose, onV
               </div>
             </section>
 
-            <p className="text-center text-[#F0F7E8]/80 font-semibold">¡Felicitaciones a los finalistas! 🎾👏</p>
+            <p className="text-center text-[#F0F7E8]/80 font-semibold">{champions ? '¡Felicitaciones a los campeones y finalistas! 🎾👏' : '¡Felicitaciones a los finalistas! 🎾👏'}</p>
 
             <div className="flex flex-col-reverse sm:flex-row gap-2.5">
               <button onClick={onClose} className="btn-ghost flex-1 py-3">Cerrar</button>

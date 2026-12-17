@@ -12,17 +12,36 @@ export function semifinalWinners(cat: MasterFinalsCategory) {
     .map(s => (s.winner_id === s.player1.id ? s.player1 : s.player2));
 }
 
-/** ¿Queda alguna final por jugar (o por definir)? Si no, no hay nada que anunciar. */
+/**
+ * ¿Hay algo que anunciar? Desde que hay semifinales hasta que cierra la
+ * temporada: primero los finalistas y, con las finales jugadas, los campeones.
+ */
 export function hasFinalsToAnnounce(data: MasterFinals): boolean {
-  return data.categories.some(c => !c.final || (c.final.status !== 'completed' && !c.final.winner_id));
+  return data.categories.length > 0;
+}
+
+/** Ganador y perdedor de un partido ya jugado (null si no tiene resultado). */
+export function matchSides(m: { winner_id: string | null; player1: { id: string; name: string }; player2: { id: string; name: string } }) {
+  if (!m.winner_id) return null;
+  return m.winner_id === m.player1.id
+    ? { winner: m.player1, loser: m.player2 }
+    : { winner: m.player2, loser: m.player1 };
+}
+
+/** ¿Están jugadas todas las finales? Entonces el anuncio es de campeones. */
+export function allFinalsPlayed(data: MasterFinals): boolean {
+  return data.categories.length > 0 && data.categories.every(c => !!c.final?.winner_id);
 }
 
 /**
- * Clave del anuncio ya visto. Incluye las finales definidas: cuando se define
- * una nueva (ej. la de C tras su semi), el anuncio vuelve a aparecer una vez.
+ * Clave del anuncio ya visto. Incluye las finales definidas y sus ganadores:
+ * cuando se define una final nueva (ej. la de C tras su semi) o se juega una,
+ * el anuncio vuelve a aparecer una vez.
  */
 export function finalsSeenKey(data: MasterFinals): string {
-  const ids = data.categories.map(c => `${c.category}:${c.final?.id ?? 'tbd'}`).join('|');
+  const ids = data.categories
+    .map(c => `${c.category}:${c.final?.id ?? 'tbd'}:${c.final?.winner_id ?? ''}`)
+    .join('|');
   return `${data.season?.slug ?? ''}#${ids}`;
 }
 
