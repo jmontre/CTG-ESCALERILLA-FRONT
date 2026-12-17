@@ -1,7 +1,7 @@
 import {
   Player, Challenge, AuthResponse, MasterSeason, ApiNotification,
   MyAchievements, UnlockedAchievement, RecentMatch, SeasonSummary, HistoryResponse, HistoryPeriod,
-  MasterSeasonOption, EntryMatchInfo, MasterFinals, MasterFinalVotes,
+  MasterSeasonOption, EntryMatchInfo, MasterFinals, MasterFinalVotes, ReservationExportRow,
 } from '@/types';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
@@ -613,6 +613,19 @@ export const api = {
   getReservationsByMonth: async (month: string) => {
     const res = await authFetch(`${API_URL}/reservations?month=${month}`);
     if (!res.ok) throw new Error('Error al obtener reservas del mes');
+    return res.json();
+  },
+
+  /** Export completo (admin) entre dos fechas YYYY-MM-DD, ambas inclusive. null = sin límite (los dos null: todo el historial). */
+  getReservationsExport: async (from: string | null, to: string | null): Promise<{ from: string | null; to: string | null; rows: ReservationExportRow[] }> => {
+    const qs = new URLSearchParams();
+    if (from) qs.set('from', from);
+    if (to) qs.set('to', to);
+    const res = await authFetch(`${API_URL}/reservations/export?${qs.toString()}`);
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({}));
+      throw new Error(e.message || 'Error al obtener las reservas');
+    }
     return res.json();
   },
 

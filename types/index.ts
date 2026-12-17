@@ -337,3 +337,41 @@ export interface MasterFinalVotes {
   counts: Record<string, number>;
   my_vote: string | null;
 }
+
+/** Fila de GET /reservations/export (una por reserva, para el Excel del admin). */
+export interface ReservationExportRow {
+  id: string;
+  date: string;
+  weekday: string;
+  time_slot: string;
+  time_end: string;
+  court: string;
+  kind: string;
+  status: string;
+  is_high_demand: boolean;
+  booked_at: string;
+  hours_in_advance: number | null;
+  player_name: string;
+  member_type: string;
+  player_email: string;
+  player_phone: string;
+  parent_name: string;
+  partner_name: string;
+  school_name: string;
+  has_guest: boolean;
+  guest_name: string;
+  guest_fee: number;
+  light_charge: boolean;
+  light_amount: number;
+  total_charge: number;
+  cancelled_at: string;
+  cancel_reason: string;
+  late_cancellation: boolean;
+  challenge_status: string;
+  challenger_name: string;
+  challenged_name: string;
+  match_winner: string;
+  match_score: string;
+  master_category: string;
+  master_round: string;
+}
