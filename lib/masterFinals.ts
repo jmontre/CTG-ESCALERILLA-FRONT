@@ -63,18 +63,25 @@ export function formatFinalDate(iso: string | null): string | null {
  * "Marco Román Pérez". Quien no tiene recorte sale con su foto de perfil
  * o sus iniciales.
  */
-const FINALIST_CUTOUTS: Record<string, string> = {
-  'Carlos Becerra': '/images/master/finalistas/carlos-becerra.webp',
-  'Robert Quezada': '/images/master/finalistas/robert-quezada.webp',
-  'Marco Román': '/images/master/finalistas/marco-roman.webp',
-  'Ismael Soto': '/images/master/finalistas/ismael-soto.webp',
+export interface FinalistCutout {
+  src: string;
+  /** Dónde está la cara en la imagen (0-1), para centrar el botón chico. */
+  faceX: number;
+  faceY: number;
+}
+
+const FINALIST_CUTOUTS: Record<string, FinalistCutout> = {
+  'Carlos Becerra': { src: '/images/master/finalistas/carlos-becerra.webp', faceX: 0.45, faceY: 0.02 },
+  'Robert Quezada': { src: '/images/master/finalistas/robert-quezada.webp', faceX: 0.30, faceY: 0.17 },
+  'Marco Román': { src: '/images/master/finalistas/marco-roman.webp', faceX: 0.55, faceY: 0.02 },
+  'Ismael Soto': { src: '/images/master/finalistas/ismael-soto.webp', faceX: 0.58, faceY: 0.02 },
 };
 
 function normalize(s: string) {
   return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 }
 
-export function finalistCutout(name: string): string | null {
+export function finalistCutout(name: string): FinalistCutout | null {
   const n = normalize(name);
   const hit = Object.keys(FINALIST_CUTOUTS).find(k => n.startsWith(normalize(k)));
   return hit ? FINALIST_CUTOUTS[hit] : null;

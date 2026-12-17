@@ -7,8 +7,9 @@ import { formatPlayerName } from '@/lib/formatName';
 import { FINALS_CAT_COLORS, finalistCutout, formatFinalDate, semifinalWinners } from '@/lib/masterFinals';
 
 /**
- * Cartel de las finales del Master en el inicio: los dos finalistas
- * recortados y enfrentados, con un VS grande al medio, uno por categoría.
+ * Finales del Master en el inicio: una fila de botones chicos (Final A, B, C)
+ * y, al tocar uno, una ventana con el cartel VS de esa final: los dos
+ * finalistas recortados (con contorno) y enfrentados, con un VS grande al medio.
  * El cartel lo ve todo el mundo (los finalistas ya son públicos). La votación
  * y los porcentajes son solo de socios: sin sesión no se piden votos al
  * backend (que también exige sesión) y se ofrece iniciar sesión.
@@ -52,7 +53,7 @@ function Fighter({ p, side, glow, dim }: { p: FinalPlayer | null; side: 'left' |
       {cut ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={cut}
+          src={cut.src}
           alt={formatPlayerName(p!.name)}
           className="relative h-[94%] w-auto max-w-full object-contain object-bottom select-none"
           style={{ WebkitMaskImage: fade, maskImage: fade }}
@@ -77,7 +78,7 @@ function Fighter({ p, side, glow, dim }: { p: FinalPlayer | null; side: 'left' |
   );
 }
 
-function Poster({ cat, seasonName, final, votes, isLoggedIn, sending, onVote, onLogin }: {
+function Poster({ cat, seasonName, final, votes, isLoggedIn, sending, onVote, onLogin, onClose }: {
   cat: MasterFinalsCategory;
   seasonName: string | null;
   final: MasterFinalsMatch | null;
@@ -86,6 +87,7 @@ function Poster({ cat, seasonName, final, votes, isLoggedIn, sending, onVote, on
   sending: boolean;
   onVote: (playerId: string) => void;
   onLogin: () => void;
+  onClose: () => void;
 }) {
   const color = FINALS_CAT_COLORS[cat.category] ?? GREEN;
   const date = formatFinalDate(cat.final_date);
@@ -100,7 +102,7 @@ function Poster({ cat, seasonName, final, votes, isLoggedIn, sending, onVote, on
   const leftShare = left && total ? share(left.id) : 50;
 
   return (
-    <article className="relative overflow-hidden rounded-3xl border border-white/10 no-grain shadow-2xl shadow-black/60"
+    <article className="relative overflow-hidden rounded-3xl border border-white/15 no-grain shadow-2xl shadow-black/70"
              style={{ background: 'linear-gradient(180deg,#081407 0%,#030803 100%)' }}>
       {/* Fondo: luz de cada esquina, rayas y la letra de la categoría */}
       <div className="absolute inset-0 pointer-events-none" style={{
@@ -114,8 +116,13 @@ function Poster({ cat, seasonName, final, votes, isLoggedIn, sending, onVote, on
         {cat.category}
       </div>
 
+      <button onClick={onClose} aria-label="Cerrar"
+              className="absolute top-3 right-3 z-30 w-8 h-8 rounded-full bg-black/50 text-white/70 hover:text-white border border-white/15 transition">
+        ✕
+      </button>
+
       {/* Título */}
-      <header className="relative z-20 text-center pt-5 px-4">
+      <header className="relative z-20 text-center pt-5 px-10">
         <div className="text-[10px] sm:text-xs tracking-[0.2em] sm:tracking-[0.4em] uppercase text-white/55 font-bold">
           Master CTG{seasonName ? ` · ${seasonName}` : ''}
         </div>
@@ -127,10 +134,10 @@ function Poster({ cat, seasonName, final, votes, isLoggedIn, sending, onVote, on
       </header>
 
       {/* Cara a cara */}
-      <div className="relative h-[290px] sm:h-[380px] md:h-[430px] -mt-4">
+      <div className="relative h-[280px] sm:h-[340px] -mt-4">
         <Fighter p={left} side="left" glow={color} dim={played && final!.winner_id !== left?.id} />
         <Fighter p={right} side="right" glow={GREEN} dim={played && final!.winner_id !== right?.id} />
-        <div className="absolute left-1/2 top-[44%] -translate-x-1/2 -translate-y-1/2 z-20 font-display font-black italic text-white select-none text-7xl sm:text-8xl md:text-9xl"
+        <div className="absolute left-1/2 top-[44%] -translate-x-1/2 -translate-y-1/2 z-20 font-display font-black italic text-white select-none text-7xl sm:text-8xl"
              style={{ textShadow: `0 0 34px ${color}, 0 0 70px ${GREEN}88, 0 5px 0 #000` }}>
           VS
         </div>
@@ -207,15 +214,48 @@ function Poster({ cat, seasonName, final, votes, isLoggedIn, sending, onVote, on
   );
 }
 
+/** Cabeza del finalista para el botón chico: el recorte, su foto de perfil o las iniciales. */
+function Mini({ p, color }: { p: FinalPlayer | null; color: string }) {
+  const cut = p ? finalistCutout(p.name) : null;
+  const src = cut?.src ?? p?.avatar_url ?? null;
+  return (
+    <span className="relative w-9 h-9 rounded-full overflow-hidden border-2 bg-black/40 flex items-center justify-center shrink-0"
+          style={{ borderColor: color }}>
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt=""
+             className={cut ? 'absolute top-0 left-1/2 w-[190%] max-w-none' : 'w-full h-full object-cover'}
+             style={cut ? { transform: `translate(-${cut.faceX * 100}%, -${cut.faceY * 100}%)` } : undefined} />
+      ) : (
+        <span className="text-[11px] font-black" style={{ color }}>{p ? initials(p.name) : '?'}</span>
+      )}
+    </span>
+  );
+}
+
+function shortName(p: FinalPlayer | null) {
+  return p ? splitName(p.name).last : '?';
+}
+
 export default function FinalsVsSection({ data, isLoggedIn, onLogin, onError }: Props) {
   const [votes, setVotes] = useState<MasterFinalVotes[]>([]);
   const [sending, setSending] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
 
   const load = useCallback(() => {
     if (!isLoggedIn) { setVotes([]); return; }
     api.getMasterFinalVotes().then(setVotes).catch(() => {});
   }, [isLoggedIn]);
   useEffect(() => { load(); }, [load]);
+
+  const close = useCallback(() => setOpen(null), []);
+  useEffect(() => {
+    if (!open) return;
+    function onKey(e: KeyboardEvent) { if (e.key === 'Escape') close(); }
+    window.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
+  }, [open, close]);
 
   async function vote(matchId: string, playerId: string) {
     setSending(matchId);
@@ -233,42 +273,70 @@ export default function FinalsVsSection({ data, isLoggedIn, onLogin, onError }: 
   if (data.categories.length === 0) return null;
   const allPlayed = data.categories.every(c => !!c.final?.winner_id);
   const anyOpen = data.categories.some(c => c.final && !c.final.winner_id && c.final.status === 'pending');
+  const current = data.categories.find(c => c.category === open) ?? null;
 
   return (
-    <section id="votacion-final" className="mt-16 md:mt-24 scroll-mt-24">
-      <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
-        <div>
-          <div className="w-12 h-0.5 bg-ctg-green mb-3 glow-soft" />
-          <div className="text-[10px] uppercase tracking-[0.3em] text-ctg-green font-bold">Master · Finales</div>
-          <h2 className="font-display font-extrabold text-[#F0F7E8] text-3xl md:text-4xl mt-1 leading-tight">
-            {allPlayed ? 'Campeones del Master' : 'Se vienen las finales'}
-          </h2>
-          <p className="text-[#F0F7E8]/55 text-sm mt-1.5 max-w-md">
-            {allPlayed
-              ? isLoggedIn ? 'La votación cerró. Así votaron los socios.' : 'Felicitaciones a los campeones.'
-              : isLoggedIn
-                ? anyOpen ? 'Vota por tu favorito. Puedes cambiar tu voto hasta que se juegue la final.' : 'Así van los votos de los socios.'
-                : 'Los socios eligen a su favorito.'}
-          </p>
+    <section id="votacion-final" className="mt-8 max-w-xl scroll-mt-24">
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <div className="text-[10px] uppercase tracking-[0.3em] text-ctg-green font-bold">
+          Master · {allPlayed ? 'Campeones' : 'Finales'}
         </div>
-        {isLoggedIn && <span className="chip chip-muted">Solo socios votan</span>}
+        {isLoggedIn && anyOpen && <span className="text-[11px] text-[#F0F7E8]/50">Toca una final para votar</span>}
+        {!isLoggedIn && <span className="text-[11px] text-[#F0F7E8]/50">Toca una final para ver el cara a cara</span>}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        {data.categories.map(c => (
-          <Poster
-            key={c.category}
-            cat={c}
-            seasonName={data.season?.name ?? null}
-            final={c.final}
-            votes={c.final ? votes.find(v => v.match_id === c.final!.id) : undefined}
-            isLoggedIn={isLoggedIn}
-            sending={!!c.final && sending === c.final.id}
-            onVote={pid => vote(c.final!.id, pid)}
-            onLogin={onLogin}
-          />
-        ))}
+      <div className="grid grid-cols-3 gap-2">
+        {data.categories.map(c => {
+          const color = FINALS_CAT_COLORS[c.category] ?? GREEN;
+          const known = semifinalWinners(c);
+          const l = c.final ? c.final.player1 : known[0] ?? null;
+          const r = c.final ? c.final.player2 : known[1] ?? null;
+          const winner = c.final?.winner_id ? (c.final.winner_id === c.final.player1.id ? c.final.player1 : c.final.player2) : null;
+          const mine = c.final ? votes.find(v => v.match_id === c.final!.id)?.my_vote : null;
+          return (
+            <button
+              key={c.category}
+              onClick={() => setOpen(c.category)}
+              className="group relative rounded-xl border bg-[#0f2211]/90 backdrop-blur-md px-2.5 py-2.5 text-left transition hover:-translate-y-0.5"
+              style={{ borderColor: `${color}55`, boxShadow: `0 0 0 0 ${color}` }}
+            >
+              <div className="font-display font-black italic uppercase text-sm sm:text-base leading-none" style={{ color }}>
+                Final {c.category}
+              </div>
+              <div className="flex items-center mt-2">
+                <Mini p={l} color={color} />
+                <span className="text-[9px] font-black text-[#F0F7E8]/60 mx-1">VS</span>
+                <Mini p={r} color={GREEN} />
+              </div>
+              <div className="text-[11px] text-[#F0F7E8]/70 mt-1.5 truncate">
+                {winner
+                  ? `🏆 ${shortName(winner)}`
+                  : c.final ? `${shortName(l)} vs ${shortName(r)}` : 'Por definir'}
+              </div>
+              {mine && <div className="text-[10px] text-ctg-green mt-0.5">✓ Ya votaste</div>}
+            </button>
+          );
+        })}
       </div>
+
+      {current && (
+        <div className="fixed inset-0 z-[85] flex items-center justify-center px-3 py-6 animate-fade-in">
+          <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" onClick={close} />
+          <div className="relative w-full max-w-md max-h-full overflow-y-auto scrollbar-hide animate-scale-in rounded-3xl">
+            <Poster
+              cat={current}
+              seasonName={data.season?.name ?? null}
+              final={current.final}
+              votes={current.final ? votes.find(v => v.match_id === current.final!.id) : undefined}
+              isLoggedIn={isLoggedIn}
+              sending={!!current.final && sending === current.final.id}
+              onVote={pid => vote(current.final!.id, pid)}
+              onLogin={() => { close(); onLogin(); }}
+              onClose={close}
+            />
+          </div>
+        </div>
+      )}
     </section>
   );
 }

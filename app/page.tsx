@@ -264,16 +264,16 @@ export default function HomePage() {
               </div>
             )}
 
-          </div>
 
-          {finals && (
-            <FinalsVsSection
-              data={finals}
-              isLoggedIn={!!player}
-              onLogin={() => setLoginModalOpen(true)}
-              onError={toastError}
-            />
-          )}
+            {finals && (
+              <FinalsVsSection
+                data={finals}
+                isLoggedIn={!!player}
+                onLogin={() => setLoginModalOpen(true)}
+                onError={toastError}
+              />
+            )}
+          </div>
 
           {player && <NextUpWidget challenges={challenges} />}
         </div>
