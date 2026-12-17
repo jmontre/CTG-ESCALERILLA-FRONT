@@ -65,6 +65,7 @@ export function formatFinalDate(iso: string | null): string | null {
  */
 export const FINAL_PHOTOS: Record<string, { src: string; left: string }> = {
   B: { src: '/images/master/final-B.jpg', left: 'Carlos Becerra' },
+  A: { src: '/images/master/final-A.jpg', left: 'Marco Román' },
 };
 
 function normalize(s: string) {
