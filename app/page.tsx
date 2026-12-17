@@ -11,7 +11,7 @@ import type { Challenge, MasterFinals } from '@/types';
 import Toast from '@/components/Toast';
 import { useToast } from '@/hooks/useToast';
 import FinalsAnnouncementModal from '@/components/master/FinalsAnnouncementModal';
-import FavoriteVoteCard from '@/components/master/FavoriteVoteCard';
+import FinalsVsSection from '@/components/master/FinalsVsSection';
 import { FINALS_SEEN_STORAGE, finalsSeenKey, hasFinalsToAnnounce } from '@/lib/masterFinals';
 
 /* ---- Icon helper ---- */
@@ -222,7 +222,7 @@ export default function HomePage() {
         <div className="absolute inset-0 landing-vignette-2" />
 
         {/* Content */}
-        <div className="relative max-w-7xl mx-auto px-5 lg:px-8 pt-16 md:pt-28 pb-40">
+        <div className="relative max-w-7xl mx-auto px-5 lg:px-8 pt-16 md:pt-28 pb-64 md:pb-40">
           <div className="max-w-xl">
             <div className="w-16 h-0.5 bg-ctg-green mb-6 glow-soft" />
             <p className="text-ctg-green font-bold text-xs uppercase tracking-[0.3em] mb-4">
@@ -264,8 +264,16 @@ export default function HomePage() {
               </div>
             )}
 
-            {player && finals && <FavoriteVoteCard data={finals} onError={toastError} />}
           </div>
+
+          {finals && (
+            <FinalsVsSection
+              data={finals}
+              isLoggedIn={!!player}
+              onLogin={() => setLoginModalOpen(true)}
+              onError={toastError}
+            />
+          )}
 
           {player && <NextUpWidget challenges={challenges} />}
         </div>

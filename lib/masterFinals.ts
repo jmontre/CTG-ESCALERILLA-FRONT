@@ -57,25 +57,25 @@ export function formatFinalDate(iso: string | null): string | null {
 }
 
 /**
- * Foto del cara a cara de cada final: los dos finalistas lado a lado (recortes
- * de sus fotos de semifinal, 1200x1000). `left` es
- * el nombre de quien aparece a la izquierda de la foto: así se ubica cada
- * nombre y su porcentaje bajo la persona correcta. Sin foto, la final se
- * muestra con la foto de perfil (o las iniciales) de cada jugador.
+ * Recorte sin fondo de cada finalista (de sus fotos de semifinal), para el
+ * cartel VS del inicio. La clave es el nombre como está en el sistema; se
+ * compara sin tildes y por el comienzo, así "Marco Román" calza con
+ * "Marco Román Pérez". Quien no tiene recorte sale con su foto de perfil
+ * o sus iniciales.
  */
-export const FINAL_PHOTOS: Record<string, { src: string; left: string }> = {
-  B: { src: '/images/master/final-B.jpg', left: 'Carlos Becerra' },
-  A: { src: '/images/master/final-A.jpg', left: 'Marco Román' },
+const FINALIST_CUTOUTS: Record<string, string> = {
+  'Carlos Becerra': '/images/master/finalistas/carlos-becerra.webp',
+  'Robert Quezada': '/images/master/finalistas/robert-quezada.webp',
+  'Marco Román': '/images/master/finalistas/marco-roman.webp',
+  'Ismael Soto': '/images/master/finalistas/ismael-soto.webp',
 };
 
 function normalize(s: string) {
   return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 }
 
-/** Los dos finalistas en el orden en que aparecen en la foto (izquierda, derecha). */
-export function finalistsInPhotoOrder<P extends { name: string }>(category: string, p1: P, p2: P): [P, P] {
-  const photo = FINAL_PHOTOS[category];
-  if (!photo) return [p1, p2];
-  const left = normalize(photo.left);
-  return normalize(p2.name).startsWith(left) && !normalize(p1.name).startsWith(left) ? [p2, p1] : [p1, p2];
+export function finalistCutout(name: string): string | null {
+  const n = normalize(name);
+  const hit = Object.keys(FINALIST_CUTOUTS).find(k => n.startsWith(normalize(k)));
+  return hit ? FINALIST_CUTOUTS[hit] : null;
 }
