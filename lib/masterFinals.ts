@@ -55,3 +55,25 @@ export function formatFinalDate(iso: string | null): string | null {
   });
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
+
+/**
+ * Foto del cara a cara de cada final (los dos finalistas en la red). `left` es
+ * el nombre de quien aparece a la izquierda de la foto: así se ubica cada
+ * nombre y su porcentaje bajo la persona correcta. Sin foto, la final se
+ * muestra con la foto de perfil (o las iniciales) de cada jugador.
+ */
+export const FINAL_PHOTOS: Record<string, { src: string; left: string }> = {
+  B: { src: '/images/master/final-B.jpg', left: 'Carlos Becerra' },
+};
+
+function normalize(s: string) {
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+
+/** Los dos finalistas en el orden en que aparecen en la foto (izquierda, derecha). */
+export function finalistsInPhotoOrder<P extends { name: string }>(category: string, p1: P, p2: P): [P, P] {
+  const photo = FINAL_PHOTOS[category];
+  if (!photo) return [p1, p2];
+  const left = normalize(photo.left);
+  return normalize(p2.name).startsWith(left) && !normalize(p1.name).startsWith(left) ? [p2, p1] : [p1, p2];
+}

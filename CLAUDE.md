@@ -287,7 +287,7 @@ GET   /master/finals/votes                 api.getMasterFinalVotes()      # soci
 POST  /master/finals/:matchId/vote         api.voteMasterFinal(id, playerId)
 ```
 
-**Anuncio de finales** (inicio): `components/master/FinalsAnnouncementModal.tsx` sale una vez para todos (clave `ctg_finals_seen` en localStorage; vuelve a salir cuando se define una final nueva). `components/master/FavoriteVoteCard.tsx` es la votación de favorito, solo con sesión; los porcentajes se ven después de votar. Todo sale de los datos del Master: una categoría sin final muestra "Partido por definir".
+**Anuncio de finales** (inicio): `components/master/FinalsAnnouncementModal.tsx` sale una vez para todos (clave `ctg_finals_seen` en localStorage; vuelve a salir cuando se define una final nueva). `components/master/FavoriteVoteCard.tsx` es la votación de favorito, solo con sesión; los porcentajes se ven después de votar. Todo sale de los datos del Master: una categoría sin final muestra "Partido por definir". Cada final se muestra como cara a cara: con foto en `FINAL_PHOTOS` (`lib/masterFinals.ts`, imágenes en `public/images/master/`, `left` = nombre de quien está a la izquierda) o, sin foto, con la foto de perfil o las iniciales de cada jugador. El % de votos se ve siempre (solo socios con sesión).
 
 Los partidos de playoff, semifinal y final vienen en `masterSeason.matches`; los de grupo, en `groups[].matches`.
 
