@@ -75,6 +75,7 @@ const FINALIST_CUTOUTS: Record<string, FinalistCutout> = {
   'Robert Quezada': { src: '/images/master/finalistas/robert-quezada.webp', faceX: 0.30, faceY: 0.17 },
   'Marco Román': { src: '/images/master/finalistas/marco-roman.webp', faceX: 0.55, faceY: 0.02 },
   'Ismael Soto': { src: '/images/master/finalistas/ismael-soto.webp', faceX: 0.58, faceY: 0.02 },
+  'Gerardo Perez': { src: '/images/master/finalistas/gerardo-perez.webp', faceX: 0.52, faceY: 0.02 },
 };
 
 function normalize(s: string) {
