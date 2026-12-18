@@ -304,6 +304,40 @@ export interface HistoryResponse {
   matches: Challenge[];
 }
 
+/** Partido del anuncio de finales (backend: GET /master/finals, público). */
+export interface MasterFinalsMatch {
+  id: string;
+  status: 'pending' | 'completed' | 'disputed';
+  score: string | null;
+  winner_id: string | null;
+  player1: { id: string; name: string; avatar_url: string | null };
+  player2: { id: string; name: string; avatar_url: string | null };
+}
+
+export interface MasterFinalsCategory {
+  category: string;
+  status: MasterSeason['status'];
+  /** Día a medianoche UTC: mostrar con timeZone 'UTC'. */
+  final_date: string | null;
+  semifinals: MasterFinalsMatch[];
+  /** null = la final aún no está definida (falta jugar alguna semi). */
+  final: MasterFinalsMatch | null;
+}
+
+export interface MasterFinals {
+  season: { slug: string; name: string } | null;
+  categories: MasterFinalsCategory[];
+}
+
+/** Votación de favorito de una final (solo socios con sesión). */
+export interface MasterFinalVotes {
+  match_id: string;
+  total: number;
+  /** Votos por id de jugador. */
+  counts: Record<string, number>;
+  my_vote: string | null;
+}
+
 /** Fila de GET /reservations/export (una por reserva, para el Excel del admin). */
 export interface ReservationExportRow {
   id: string;
