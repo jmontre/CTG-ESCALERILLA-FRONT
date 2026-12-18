@@ -1,7 +1,7 @@
 import {
   Player, Challenge, AuthResponse, MasterSeason, ApiNotification,
   MyAchievements, UnlockedAchievement, RecentMatch, SeasonSummary, HistoryResponse, HistoryPeriod,
-  MasterSeasonOption, EntryMatchInfo, ReservationExportRow,
+  MasterSeasonOption, EntryMatchInfo, MasterFinals, MasterFinalVotes, ReservationExportRow,
 } from '@/types';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
@@ -307,6 +307,37 @@ export const api = {
     const query = season ? `?season=${encodeURIComponent(season)}` : '';
     const res = await authFetch(`${API_URL}/master${query}`);
     if (!res.ok) throw new Error('Sin sesión activa');
+    return res.json();
+  },
+
+  /**
+   * Semis jugadas y finales de la temporada abierta, para el anuncio del
+   * inicio. Público (no pide sesión). Ante cualquier falla, vacío: el anuncio
+   * simplemente no aparece.
+   */
+  getMasterFinals: async (): Promise<MasterFinals> => {
+    try {
+      const res = await fetch(`${API_URL}/master/finals`);
+      if (!res.ok) return { season: null, categories: [] };
+      return res.json();
+    } catch {
+      return { season: null, categories: [] };
+    }
+  },
+
+  /** Votos de favorito de cada final (solo socios con sesión). */
+  getMasterFinalVotes: async (): Promise<MasterFinalVotes[]> => {
+    const res = await authFetch(`${API_URL}/master/finals/votes`);
+    if (!res.ok) throw new Error('No se pudo cargar la votación');
+    return res.json();
+  },
+
+  /** Vota (o cambia el voto) por el favorito de una final. */
+  voteMasterFinal: async (matchId: string, playerId: string): Promise<MasterFinalVotes> => {
+    const res = await authFetch(`${API_URL}/master/finals/${matchId}/vote`, {
+      method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ player_id: playerId }),
+    });
+    if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.message || 'No se pudo registrar el voto'); }
     return res.json();
   },
 

@@ -52,6 +52,13 @@ Archivos ignorados por git: `.env.local`, `.env.development`, `.env.production`.
 
 ## Git y Branching
 
+### Autoría de commits y PRs (regla)
+
+- Todos los commits van **a nombre de Javier** (`Javier Montre Morales <129193992+jmontre@users.noreply.github.com>`).
+- **Nunca** agregar líneas `Co-Authored-By`, `Claude-Session` ni ninguna otra atribución a Claude/IA en commits.
+- Las descripciones de PR tampoco llevan firma ni atribución a Claude ("Generated with Claude Code", links de sesión, etc.).
+
+
 - **`main`** → producción (Vercel). Nunca pushear directo.
 - **`dev`** → rama de integración. Todo cambio va aquí primero.
 - **Feature/fix branches** → `feature/nombre` o `fix/nombre`, se mergean a `dev`.
@@ -275,7 +282,12 @@ DEL   /master/matches/:id/result           api.clearMasterResult(id)            
 PATCH /master/matches/:id/replace-player   api.replaceMasterPlayer(id, oldId, newId)                      # admin
 PATCH /master/matches/:id/schedule         (fetch directo en app/master — pendiente pasar a api)
 POST  /master/matches/:id/player-result    (fetch directo en app/master — pendiente pasar a api)
+GET   /master/finals                       api.getMasterFinals()          # público: semis y finales de la temporada abierta
+GET   /master/finals/votes                 api.getMasterFinalVotes()      # socios con sesión
+POST  /master/finals/:matchId/vote         api.voteMasterFinal(id, playerId)
 ```
+
+**Anuncio de finales** (inicio): `components/master/FinalsAnnouncementModal.tsx` sale una vez para todos (clave `ctg_finals_seen` en localStorage; vuelve a salir cuando se define una final nueva). `components/master/FinalsVsSection.tsx`: en el inicio, una fila de botones chicos "Final A/B/C" (caras de los finalistas); al tocar uno se abre una ventana con el cartel VS de esa final (finalistas recortados con contorno blanco, enfrentados, VS al centro, colores de la categoría). El cartel es público; la votación de favorito y los % son solo para socios con sesión (sin sesión se ofrece iniciar sesión y no se piden votos). Los recortes sin fondo están en `public/images/master/finalistas/` (el contorno blanco va dentro de la imagen) y se asignan por nombre en `FINALIST_CUTOUTS` (`lib/masterFinals.ts`, compara sin tildes y por el comienzo del nombre; `faceX`/`faceY` ubican la cara para el botón chico); quien no tiene recorte sale con su foto de perfil o sus iniciales. Una categoría sin final muestra "Partido por definir".
 
 Los partidos de playoff, semifinal y final vienen en `masterSeason.matches`; los de grupo, en `groups[].matches`.
 

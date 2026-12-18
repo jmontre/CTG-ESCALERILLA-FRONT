@@ -7,7 +7,12 @@ import LoginModal from '@/components/LoginModal';
 import { useAuth } from '@/hooks/useAuth';
 import { api } from '@/lib/api';
 import { CatKey, categoryOf } from '@/lib/ladder';
-import type { Challenge } from '@/types';
+import type { Challenge, MasterFinals } from '@/types';
+import Toast from '@/components/Toast';
+import { useToast } from '@/hooks/useToast';
+import FinalsAnnouncementModal from '@/components/master/FinalsAnnouncementModal';
+import FinalsVsSection from '@/components/master/FinalsVsSection';
+import { FINALS_SEEN_STORAGE, finalsSeenKey, hasFinalsToAnnounce } from '@/lib/masterFinals';
 
 /* ---- Icon helper ---- */
 const I = {
@@ -156,6 +161,29 @@ export default function HomePage() {
   const [challenges, setChallenges] = useState<Challenge[]>([]);
 
   const cat = getCategoryFromPosition(player?.position);
+  const { toasts, removeToast, error: toastError } = useToast();
+
+  // Finales del Master: el anuncio lo ve todo el mundo una vez (por cada final
+  // que se define); la votación, solo socios con sesión.
+  const [finals, setFinals] = useState<MasterFinals | null>(null);
+  const [showFinals, setShowFinals] = useState(false);
+  useEffect(() => {
+    api.getMasterFinals().then(data => {
+      if (!hasFinalsToAnnounce(data)) return;
+      setFinals(data);
+      try {
+        if (localStorage.getItem(FINALS_SEEN_STORAGE) !== finalsSeenKey(data)) setShowFinals(true);
+      } catch { setShowFinals(true); }
+    });
+  }, []);
+  const closeFinals = () => {
+    setShowFinals(false);
+    if (finals) { try { localStorage.setItem(FINALS_SEEN_STORAGE, finalsSeenKey(finals)); } catch {} }
+  };
+  const goToVote = () => {
+    closeFinals();
+    setTimeout(() => document.getElementById('votacion-final')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  };
 
   useEffect(() => {
     if (!player) return;
@@ -194,7 +222,7 @@ export default function HomePage() {
         <div className="absolute inset-0 landing-vignette-2" />
 
         {/* Content */}
-        <div className="relative max-w-7xl mx-auto px-5 lg:px-8 pt-16 md:pt-28 pb-40">
+        <div className="relative max-w-7xl mx-auto px-5 lg:px-8 pt-16 md:pt-28 pb-64 md:pb-40">
           <div className="max-w-xl">
             <div className="w-16 h-0.5 bg-ctg-green mb-6 glow-soft" />
             <p className="text-ctg-green font-bold text-xs uppercase tracking-[0.3em] mb-4">
@@ -235,6 +263,16 @@ export default function HomePage() {
                 Bienvenido, <span className="text-ctg-green font-semibold">{player.name.split(' ')[0]}</span>
               </div>
             )}
+
+
+            {finals && (
+              <FinalsVsSection
+                data={finals}
+                isLoggedIn={!!player}
+                onLogin={() => setLoginModalOpen(true)}
+                onError={toastError}
+              />
+            )}
           </div>
 
           {player && <NextUpWidget challenges={challenges} />}
@@ -254,6 +292,18 @@ export default function HomePage() {
           </div>
         </div>
       </main>
+
+      {showFinals && finals && (
+        <FinalsAnnouncementModal
+          data={finals}
+          isLoggedIn={!!player}
+          onClose={closeFinals}
+          onVote={goToVote}
+          onLogin={() => { closeFinals(); setLoginModalOpen(true); }}
+        />
+      )}
+
+      {toasts.map(t => <Toast key={t.id} {...t} onClose={() => removeToast(t.id)} />)}
 
       <LoginModal
         isOpen={loginModalOpen}
