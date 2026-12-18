@@ -76,6 +76,9 @@ const FINALIST_CUTOUTS: Record<string, FinalistCutout> = {
   'Marco Román': { src: '/images/master/finalistas/marco-roman.webp', faceX: 0.55, faceY: 0.02 },
   'Ismael Soto': { src: '/images/master/finalistas/ismael-soto.webp', faceX: 0.58, faceY: 0.02 },
   'Gerardo Perez': { src: '/images/master/finalistas/gerardo-perez.webp', faceX: 0.52, faceY: 0.02 },
+  'Gonzalo Carbacho': { src: '/images/master/finalistas/gonzalo-carbacho.webp', faceX: 0.5, faceY: 0.02 },
+  // Por si en el sistema quedó escrito con v.
+  'Gonzalo Carvacho': { src: '/images/master/finalistas/gonzalo-carbacho.webp', faceX: 0.5, faceY: 0.02 },
 };
 
 function normalize(s: string) {
